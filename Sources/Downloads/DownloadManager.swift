@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Observation
 
@@ -49,6 +50,10 @@ final class DownloadManager {
         didSet { defaults.set(folder.path, forKey: "downloads.folder") }
     }
 
+    var soundOnComplete: Bool {
+        didSet { defaults.set(soundOnComplete, forKey: "downloads.soundOnComplete") }
+    }
+
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let storage: URL
     @ObservationIgnored private var started = false
@@ -82,6 +87,7 @@ final class DownloadManager {
             folder = URL.downloadsDirectory
         }
         maxConcurrent = min(5, max(1, defaults.object(forKey: "downloads.parallel") as? Int ?? 3))
+        soundOnComplete = defaults.object(forKey: "downloads.soundOnComplete") as? Bool ?? true
         let state = storage.appending(path: "Queue.json")
         do {
             items = try JSONDecoder().decode([DownloadItem].self, from: Data(contentsOf: state))
@@ -162,6 +168,31 @@ final class DownloadManager {
         items[index].error = nil
         persist()
         if started { schedule() }
+    }
+
+    func pauseAll() {
+        for item in items where item.phase == .downloading || item.phase == .queued {
+            pause(item.id)
+        }
+    }
+
+    func resumeAll() {
+        for item in items where item.phase == .paused {
+            resume(item.id)
+        }
+    }
+
+    func retryFailed() {
+        for item in items where item.phase == .failed {
+            resume(item.id)
+        }
+    }
+
+    func clearCompleted() {
+        let completedIDs = items.filter { $0.phase == .completed }.map(\.id)
+        for id in completedIDs {
+            remove(id)
+        }
     }
 
     func remove(_ id: UUID) {
@@ -279,6 +310,7 @@ final class DownloadManager {
                 items[index].savedFile = file
                 items[index].hasResumeData = false
                 clearCheckpoint(item.id)
+                if soundOnComplete { NSSound(named: "Glass")?.play() }
             case .failure(let error):
                 items[index].phase = .failed
                 items[index].error = error.localizedDescription

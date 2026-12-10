@@ -4,6 +4,7 @@ import SwiftUI
 struct DownloadsView: View {
     @Bindable var manager: DownloadManager
     @State private var linkText = ""
+    @State private var searchQuery = ""
     @State private var filter: DownloadFilter = .all
 
     private let columns = [GridItem(.flexible(minimum: 130), alignment: .leading),
@@ -39,6 +40,8 @@ struct DownloadsView: View {
                             .truncationMode(.middle)
                             .help(manager.folder.path(percentEncoded: false))
                         Spacer()
+                        Toggle("Sound on complete", isOn: $manager.soundOnComplete)
+                            .toggleStyle(.switch)
                         Picker("Concurrent transfers", selection: $manager.maxConcurrent) {
                             ForEach(1...5, id: \.self) { Text("\($0)").tag($0) }
                         }
@@ -60,6 +63,9 @@ struct DownloadsView: View {
                 HStack {
                     OrbitSectionTitle(title: "Transfers")
                     Spacer()
+                    TextField("Search…", text: $searchQuery)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(maxWidth: 180)
                     Picker("Filter transfers", selection: $filter) {
                         ForEach(DownloadFilter.allCases) { Text($0.rawValue).tag($0) }
                     }
@@ -68,7 +74,34 @@ struct DownloadsView: View {
                     .frame(maxWidth: 252)
                 }
 
-                let filtered = manager.items.filter { filter.includes($0.phase) }
+                if !manager.items.isEmpty {
+                    HStack(spacing: 8) {
+                        if manager.items.contains(where: { $0.phase == .downloading || $0.phase == .queued }) {
+                            Button("Pause All", systemImage: "pause.fill") { manager.pauseAll() }
+                                .buttonStyle(.glass)
+                        }
+                        if manager.items.contains(where: { $0.phase == .paused }) {
+                            Button("Resume All", systemImage: "play.fill") { manager.resumeAll() }
+                                .buttonStyle(.glass)
+                        }
+                        if manager.items.contains(where: { $0.phase == .failed }) {
+                            Button("Retry Failed", systemImage: "arrow.clockwise") { manager.retryFailed() }
+                                .buttonStyle(.glass)
+                        }
+                        if manager.items.contains(where: { $0.phase == .completed }) {
+                            Button("Clear Completed", systemImage: "trash") { manager.clearCompleted() }
+                                .buttonStyle(.glass)
+                        }
+                    }
+                }
+
+                let query = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+                let filtered = manager.items.filter { item in
+                    filter.includes(item.phase) &&
+                    (query.isEmpty ||
+                     item.name.localizedCaseInsensitiveContains(query) ||
+                     item.source.absoluteString.localizedCaseInsensitiveContains(query))
+                }
                 if filtered.isEmpty {
                     OrbitCard {
                         OrbitEmptyState(
