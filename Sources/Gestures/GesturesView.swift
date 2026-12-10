@@ -68,7 +68,7 @@ struct GesturesView: View {
                             Toggle("Haptic feedback", isOn: $controller.haptics)
                             if controller.haptics {
                                 Picker("Haptic strength", selection: $controller.hapticStrength) {
-                                    ForEach(HapticStrength.allCases) { Text($0.label).tag($0) }
+                                    ForEach(HapticLevel.allCases) { Text($0.rawValue).tag($0) }
                                 }
                             }
                             Toggle("Show Liquid Glass HUD", isOn: $controller.showHUD)

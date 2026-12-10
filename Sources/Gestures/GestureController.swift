@@ -1,6 +1,22 @@
 import AppKit
 import Observation
 
+enum HapticLevel: String, CaseIterable, Identifiable {
+    case light = "Light"
+    case medium = "Medium"
+    case strong = "Strong"
+
+    var id: Self { self }
+
+    var strength: HapticStrength {
+        switch self {
+        case .light: .light
+        case .medium: .medium
+        case .strong: .strong
+        }
+    }
+}
+
 @MainActor @Observable
 final class GestureController: @preconcurrency SlideEngineDelegate {
     private(set) var isRunning = false
@@ -59,7 +75,7 @@ final class GestureController: @preconcurrency SlideEngineDelegate {
     var fineControlWithModifiers: Bool = UserDefaults.standard.object(forKey: "trackpad.fineControl") as? Bool ?? true {
         didSet { defaults.set(fineControlWithModifiers, forKey: "trackpad.fineControl") }
     }
-    var hapticStrength: HapticStrength = HapticStrength(rawValue: UserDefaults.standard.string(forKey: "trackpad.hapticStrength") ?? "") ?? .medium {
+    var hapticStrength: HapticLevel = HapticLevel(rawValue: UserDefaults.standard.string(forKey: "trackpad.hapticStrength") ?? "") ?? .medium {
         didSet { defaults.set(hapticStrength.rawValue, forKey: "trackpad.hapticStrength") }
     }
     var mediaStripReverse: Bool = UserDefaults.standard.bool(forKey: "trackpad.mediaStripReverse") {
@@ -261,7 +277,7 @@ final class GestureController: @preconcurrency SlideEngineDelegate {
     func slideEngine(_ engine: SlideEngine, didEndSlide target: EdgeAction, level: Double) {}
 
     func slideEngine(_ engine: SlideEngine, didTick target: EdgeAction, level: Double) {
-        if haptics, canAdjust(target) { Haptics.shared.tick(hapticStrength) }
+        if haptics, canAdjust(target) { Haptics.shared.tick(hapticStrength.strength) }
     }
 
     func slideEngine(_ engine: SlideEngine, didRecognize command: MediaCommand) {
