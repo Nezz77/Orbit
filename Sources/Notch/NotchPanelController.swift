@@ -1,9 +1,20 @@
 import AppKit
+import Observation
 import SwiftUI
+
+@MainActor @Observable
+final class NotchPresentation {
+    var geometry: NotchGeometry
+    var isExpanded = false
+
+    init(geometry: NotchGeometry) {
+        self.geometry = geometry
+    }
+}
 
 @MainActor
 final class NotchPanelController {
-    var root: ((Bool) -> AnyView)?
+    var root: ((NotchPresentation) -> AnyView)?
     var isEnabled = false {
         didSet {
             guard oldValue != isEnabled else { return }
@@ -13,114 +24,168 @@ final class NotchPanelController {
     }
 
     private var panel: NotchPanel?
-    private var hosting: HoverHostingView?
+    private var presentation: NotchPresentation?
     private var screensObserver: NSObjectProtocol?
-    private var pendingCollapse: DispatchWorkItem?
-    private var expanded = false
+    private var pointerMonitors: [Any] = []
+    private var menuObservers: [NSObjectProtocol] = []
+    private var trackingMenu: NSMenu?
+    private var hoverTask: Task<Void, Never>?
+    private var isHovering = false
+    private var opensOnHover = true
+    private var hoverDelay = 0.12
 
-    func refresh() {
-        guard isEnabled, let hosting, let root else { return }
-        hosting.rootView = root(expanded)
-        position()
+    func configure(opensOnHover: Bool, hoverDelay: Double) {
+        guard self.opensOnHover != opensOnHover || self.hoverDelay != hoverDelay else { return }
+        self.opensOnHover = opensOnHover
+        self.hoverDelay = hoverDelay
+        cancelHover()
+        updatePointer()
+    }
+
+    func open() {
+        guard let presentation, !presentation.isExpanded else { return }
+        cancelHover()
+        presentation.isExpanded = true
+        updatePointer()
     }
 
     private func show() {
-        guard let root else { return }
-        if panel == nil {
-            let window = NotchPanel(
-                contentRect: .zero,
-                styleMask: [.borderless, .nonactivatingPanel],
-                backing: .buffered,
-                defer: false
-            )
-            window.isOpaque = false
-            window.backgroundColor = .clear
-            window.level = .statusBar
-            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-            window.isFloatingPanel = true
-            window.hidesOnDeactivate = false
-            window.hasShadow = false
-            window.isMovable = false
-            window.isReleasedWhenClosed = false
-            window.animationBehavior = .none
-
-            let host = HoverHostingView(rootView: root(false))
-            host.sizingOptions = []
-            host.onEnter = { [weak self] in self?.mouseEntered() }
-            host.onExit = { [weak self] in self?.mouseExited() }
-            window.contentView = host
-            panel = window
-            hosting = host
-        }
         screensObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
             object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.position() }
         }
-        refresh()
-        panel?.orderFrontRegardless()
+        position()
     }
 
     private func hide() {
-        pendingCollapse?.cancel()
-        pendingCollapse = nil
         if let screensObserver { NotificationCenter.default.removeObserver(screensObserver) }
         screensObserver = nil
-        expanded = false
+        dismissPanel()
+    }
+
+    private func dismissPanel() {
+        cancelHover()
+        for monitor in pointerMonitors { NSEvent.removeMonitor(monitor) }
+        pointerMonitors.removeAll()
+        for observer in menuObservers { NotificationCenter.default.removeObserver(observer) }
+        menuObservers.removeAll()
+        trackingMenu = nil
         panel?.orderOut(nil)
+        panel?.contentView = nil
+        panel = nil
+        presentation = nil
     }
 
-    private func mouseEntered() {
-        pendingCollapse?.cancel()
-        pendingCollapse = nil
-        guard isEnabled, !expanded else { return }
-        expanded = true
-        refresh()
-    }
-
-    private func mouseExited() {
-        pendingCollapse?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            guard let self, self.isEnabled, let panel = self.panel,
-                  !panel.frame.insetBy(dx: -3, dy: -3).contains(NSEvent.mouseLocation) else { return }
-            self.expanded = false
-            self.refresh()
-        }
-        pendingCollapse = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22, execute: work)
+    private func cancelHover() {
+        hoverTask?.cancel()
+        hoverTask = nil
+        isHovering = false
     }
 
     private func position() {
-        guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main else { return }
-        let size = expanded ? CGSize(width: 350, height: 218) : CGSize(width: 237, height: 38)
-        let top = min(screen.frame.maxY - screen.safeAreaInsets.top, screen.visibleFrame.maxY)
-        let origin = CGPoint(x: screen.frame.midX - size.width / 2, y: top - size.height)
-        panel?.setFrame(CGRect(origin: origin, size: size).integral, display: true)
-    }
-}
-
-private final class NotchPanel: NSPanel {
-    override var canBecomeKey: Bool { false }
-    override var canBecomeMain: Bool { false }
-}
-
-private final class HoverHostingView: NSHostingView<AnyView> {
-    var onEnter: (() -> Void)?
-    var onExit: (() -> Void)?
-    private var hoverTracking: NSTrackingArea?
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let hoverTracking { removeTrackingArea(hoverTracking) }
-        let area = NSTrackingArea(
-            rect: .zero, options: [.mouseEnteredAndExited, .inVisibleRect, .activeAlways],
-            owner: self, userInfo: nil
+        guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main else {
+            dismissPanel()
+            return
+        }
+        let geometry = NotchGeometry(
+            displayFrame: screen.frame, safeTop: screen.safeAreaInsets.top,
+            leftAreaWidth: screen.auxiliaryTopLeftArea?.width,
+            rightAreaWidth: screen.auxiliaryTopRightArea?.width
         )
-        addTrackingArea(area)
-        hoverTracking = area
+
+        if let panel, let presentation {
+            if presentation.geometry != geometry {
+                cancelHover()
+                presentation.isExpanded = false
+                presentation.geometry = geometry
+                panel.setFrame(geometry.windowFrame, display: true)
+            }
+        } else if let root {
+            let presentation = NotchPresentation(geometry: geometry)
+            let window = NotchPanel(frame: geometry.windowFrame)
+            let host = NotchHostingView(rootView: root(presentation))
+            host.sizingOptions = []
+            host.safeAreaRegions = []
+            window.contentView = host
+            self.presentation = presentation
+            panel = window
+            installPointerMonitors()
+            observeMenus()
+            window.orderFrontRegardless()
+        }
+        updatePointer()
     }
 
-    override func mouseEntered(with event: NSEvent) { onEnter?() }
-    override func mouseExited(with event: NSEvent) { onExit?() }
+    private func installPointerMonitors() {
+        let events: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
+        if let monitor = NSEvent.addGlobalMonitorForEvents(matching: events, handler: { [weak self] _ in
+            MainActor.assumeIsolated { self?.updatePointer() }
+        }) {
+            pointerMonitors.append(monitor)
+        }
+        if let monitor = NSEvent.addLocalMonitorForEvents(matching: events, handler: { [weak self] event in
+            MainActor.assumeIsolated { self?.updatePointer() }
+            return event
+        }) {
+            pointerMonitors.append(monitor)
+        }
+    }
+
+    private func observeMenus() {
+        let center = NotificationCenter.default
+        menuObservers = [
+            center.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { [weak self] event in
+                MainActor.assumeIsolated {
+                    guard let self, let menu = event.object as? NSMenu, self.trackingMenu == nil,
+                          let presentation = self.presentation, presentation.isExpanded,
+                          presentation.geometry.surfaceFrame(expanded: true).contains(NSEvent.mouseLocation)
+                    else { return }
+                    self.trackingMenu = menu
+                    self.cancelHover()
+                }
+            },
+            center.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: .main) { [weak self] event in
+                MainActor.assumeIsolated {
+                    guard let self, let menu = event.object as? NSMenu, self.trackingMenu === menu else { return }
+                    self.trackingMenu = nil
+                    self.updatePointer()
+                }
+            }
+        ]
+    }
+
+    private func updatePointer() {
+        guard let panel, let presentation else { return }
+        let point = NSEvent.mouseLocation
+        let geometry = presentation.geometry
+        let expanded = presentation.isExpanded
+
+        // The panel stays at full size while SwiftUI animates its surface.
+        // Keep the transparent area from intercepting events in other apps.
+        let surface = geometry.surfaceFrame(expanded: expanded)
+        let localPoint = CGPoint(x: point.x - surface.minX, y: surface.maxY - point.y)
+        let ignoresMouse = !surface.contains(point)
+            || !NotchShape(expanded: expanded).path(in: CGRect(origin: .zero, size: surface.size)).contains(localPoint)
+        if panel.ignoresMouseEvents != ignoresMouse { panel.ignoresMouseEvents = ignoresMouse }
+        guard trackingMenu == nil, expanded || opensOnHover else { return }
+
+        let hovering = geometry.hoverFrame(expanded: expanded).contains(point)
+        guard hoverTask == nil || hovering != isHovering else { return }
+        isHovering = hovering
+        hoverTask?.cancel()
+        hoverTask = nil
+        guard hovering != expanded else { return }
+
+        let delay = hovering ? hoverDelay : 0.15
+        hoverTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled, let self, self.presentation === presentation else { return }
+            self.hoverTask = nil
+            let stillHovering = geometry.hoverFrame(expanded: expanded).contains(NSEvent.mouseLocation)
+            if stillHovering == hovering { presentation.isExpanded = hovering }
+            self.updatePointer()
+        }
+    }
 }

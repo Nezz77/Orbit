@@ -113,7 +113,7 @@ struct OverviewView: View {
         Button {
             workspace.selected = page
         } label: {
-            OrbitCard(padding: 13) {
+            OrbitCard(padding: 13, interactive: true) {
                 HStack(spacing: 11) {
                     OrbitIcon(name: page.icon, color: page.color)
                     VStack(alignment: .leading, spacing: 3) {
