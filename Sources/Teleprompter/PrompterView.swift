@@ -133,6 +133,21 @@ struct PrompterView: View {
                                     .frame(width: 58, alignment: .leading)
                             }
                             .accessibilityLabel("Script font size")
+                            Picker("Font", selection: $prompter.fontFamily) {
+                                ForEach(PromptFontFamily.allCases) { Text($0.rawValue).tag($0) }
+                            }
+                            Picker("Highlight", selection: $prompter.fontColor) {
+                                ForEach(PromptFontColor.allCases) { Text($0.rawValue).tag($0) }
+                            }
+                            Picker("Alignment", selection: $prompter.textAlignment) {
+                                ForEach(PromptAlignment.allCases) { Text($0.rawValue).tag($0) }
+                            }
+                            Slider(value: $prompter.overlayOpacity, in: 0.45...1.0, step: 0.05) {
+                                Text("Opacity \(Int((prompter.overlayOpacity * 100).rounded()))%")
+                                    .monospacedDigit()
+                                    .frame(width: 96, alignment: .leading)
+                            }
+                            .accessibilityLabel("Overlay opacity")
                             Toggle("Mirror script horizontally", isOn: $prompter.mirrored)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)

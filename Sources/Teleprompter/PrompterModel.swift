@@ -26,6 +26,62 @@ enum PromptPlacement: String, CaseIterable, Identifiable {
     var id: Self { self }
 }
 
+enum PromptFontFamily: String, CaseIterable, Identifiable {
+    case sans = "Sans"
+    case serif = "Serif"
+    case mono = "Mono"
+    case dyslexia = "Dyslexia"
+
+    var id: Self { self }
+
+    var design: Font.Design {
+        switch self {
+        case .sans: .default
+        case .serif: .serif
+        case .mono: .monospaced
+        case .dyslexia: .rounded
+        }
+    }
+}
+
+enum PromptFontColor: String, CaseIterable, Identifiable {
+    case white = "White"
+    case yellow = "Yellow"
+    case green = "Green"
+    case blue = "Blue"
+    case pink = "Pink"
+    case orange = "Orange"
+
+    var id: Self { self }
+
+    var highlightColor: Color {
+        switch self {
+        case .white: Color(red: 0.62, green: 0.99, blue: 0.87)
+        case .yellow: Color(red: 1.0, green: 0.84, blue: 0.04)
+        case .green: Color(red: 0.20, green: 0.84, blue: 0.29)
+        case .blue: Color(red: 0.31, green: 0.55, blue: 1.0)
+        case .pink: Color(red: 1.0, green: 0.38, blue: 0.57)
+        case .orange: Color(red: 1.0, green: 0.62, blue: 0.04)
+        }
+    }
+}
+
+enum PromptAlignment: String, CaseIterable, Identifiable {
+    case leading = "Leading"
+    case center = "Center"
+    case trailing = "Trailing"
+
+    var id: Self { self }
+
+    var textAlignment: TextAlignment {
+        switch self {
+        case .leading: .leading
+        case .center: .center
+        case .trailing: .trailing
+        }
+    }
+}
+
 struct PromptLine: Identifiable {
     let id: Int
     let words: [String]
@@ -58,6 +114,18 @@ final class PrompterModel {
     }
     var speechLanguage: String {
         didSet { defaults.set(speechLanguage, forKey: "prompter.language") }
+    }
+    var fontFamily: PromptFontFamily {
+        didSet { defaults.set(fontFamily.rawValue, forKey: "prompter.fontFamily") }
+    }
+    var fontColor: PromptFontColor {
+        didSet { defaults.set(fontColor.rawValue, forKey: "prompter.fontColor") }
+    }
+    var textAlignment: PromptAlignment {
+        didSet { defaults.set(textAlignment.rawValue, forKey: "prompter.alignment") }
+    }
+    var overlayOpacity: Double {
+        didSet { defaults.set(overlayOpacity, forKey: "prompter.opacity") }
     }
 
     private(set) var isPresenting = false
@@ -94,6 +162,10 @@ final class PrompterModel {
         fontSize = min(48, max(18, defaults.object(forKey: "prompter.fontSize") as? Double ?? 30))
         mirrored = defaults.bool(forKey: "prompter.mirror")
         speechLanguage = defaults.string(forKey: "prompter.language") ?? "automatic"
+        fontFamily = PromptFontFamily(rawValue: defaults.string(forKey: "prompter.fontFamily") ?? "") ?? .sans
+        fontColor = PromptFontColor(rawValue: defaults.string(forKey: "prompter.fontColor") ?? "") ?? .white
+        textAlignment = PromptAlignment(rawValue: defaults.string(forKey: "prompter.alignment") ?? "") ?? .center
+        overlayOpacity = min(1.0, max(0.45, defaults.object(forKey: "prompter.opacity") as? Double ?? 1.0))
     }
 
     var wordCount: Int { script.split(whereSeparator: \.isWhitespace).count }
