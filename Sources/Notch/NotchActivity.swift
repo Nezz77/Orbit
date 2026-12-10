@@ -21,6 +21,15 @@ final class NotchActivity {
             if !capturesClipboard { clips.removeAll() }
         }
     }
+    var clipboardLimit = UserDefaults.standard.object(forKey: "notch.clipboardLimit") as? Int ?? 15 {
+        didSet {
+            UserDefaults.standard.set(clipboardLimit, forKey: "notch.clipboardLimit")
+            if clips.count > clipboardLimit { clips.removeLast(clips.count - clipboardLimit) }
+        }
+    }
+    var timerSoundEnabled = UserDefaults.standard.object(forKey: "notch.timerSound") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(timerSoundEnabled, forKey: "notch.timerSound") }
+    }
 
     @ObservationIgnored private var ticker: Timer?
     @ObservationIgnored private var timerEnd: Date?
@@ -90,7 +99,7 @@ final class NotchActivity {
             remainingSeconds = max(0, Int(ceil(timerEnd.timeIntervalSince(now))))
             if remainingSeconds == 0 {
                 self.timerEnd = nil
-                NSSound.beep()
+                if timerSoundEnabled { NSSound.beep() }
             }
         }
         if now.timeIntervalSince(lastSystemRead) >= 5 { sampleSystem() }
@@ -161,6 +170,6 @@ final class NotchActivity {
 
         clips.removeAll { $0.text == text }
         clips.insert(ClipboardClip(text: text), at: 0)
-        if clips.count > 15 { clips.removeLast(clips.count - 15) }
+        if clips.count > clipboardLimit { clips.removeLast(clips.count - clipboardLimit) }
     }
 }

@@ -51,7 +51,7 @@ struct NotchOverlayView: View {
             HStack(spacing: 4) {
                 Image(systemName: "circle.dotted.circle")
                     .foregroundStyle(Color.orbitAccent)
-                if workspace.activity.timerRunning {
+                if workspace.notchShowTimer && workspace.activity.timerRunning {
                     Text(workspace.activity.timerText)
                 } else if cutoutWidth == 0 {
                     Text("Orbit")
@@ -63,14 +63,16 @@ struct NotchOverlayView: View {
                 .accessibilityHidden(true)
 
             HStack(spacing: 4) {
-                if workspace.downloads.activeCount > 0 {
+                if workspace.notchShowDownloads && workspace.downloads.activeCount > 0 {
                     Label(workspace.downloads.activeCount.formatted(), systemImage: "arrow.down")
                         .foregroundStyle(Color.orbitBlue)
-                } else if workspace.activity.batteryLevel != nil {
+                } else if workspace.notchShowBattery && workspace.activity.batteryLevel != nil {
                     Text(workspace.activity.batteryText)
                 }
-                Image(systemName: workspace.activity.batterySymbol)
-                    .foregroundStyle(Color.orbitMint)
+                if workspace.notchShowBattery {
+                    Image(systemName: workspace.activity.batterySymbol)
+                        .foregroundStyle(Color.orbitMint)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
@@ -181,6 +183,14 @@ struct NotchSettingsView: View {
                                 .monospacedDigit()
                         }
                     }
+
+                    Divider()
+                    HStack(spacing: 18) {
+                        Toggle("Show timer in notch", isOn: $workspace.notchShowTimer)
+                        Toggle("Show battery in notch", isOn: $workspace.notchShowBattery)
+                        Toggle("Show active downloads", isOn: $workspace.notchShowDownloads)
+                    }
+                    .toggleStyle(.switch)
                 }
             }
 
@@ -197,6 +207,8 @@ struct NotchSettingsView: View {
                     VStack(alignment: .leading, spacing: 13) {
                         OrbitSectionTitle(title: "Timer")
                         TimerControls(activity: workspace.activity)
+                        Toggle("Play chime when timer finishes", isOn: $activity.timerSoundEnabled)
+                            .toggleStyle(.switch)
                     }
                 }
 
@@ -217,6 +229,12 @@ struct NotchSettingsView: View {
                     HStack {
                         OrbitSectionTitle(title: "Clipboard history")
                         Spacer()
+                        Picker("Max items", selection: $activity.clipboardLimit) {
+                            ForEach([10, 15, 25, 50], id: \.self) { count in
+                                Text("\(count) items").tag(count)
+                            }
+                        }
+                        .fixedSize()
                         Toggle("Remember copied text", isOn: $activity.capturesClipboard)
                             .toggleStyle(.switch)
                     }
@@ -284,7 +302,7 @@ private struct TimerControls: View {
             }
         } else {
             Menu {
-                ForEach([1, 5, 10, 15, 25], id: \.self) { minutes in
+                ForEach([1, 5, 10, 15, 25, 30, 45, 60], id: \.self) { minutes in
                     Button(minutes == 1 ? "1 minute" : "\(minutes) minutes") {
                         activity.startTimer(minutes: minutes)
                     }
