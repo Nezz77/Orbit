@@ -48,16 +48,36 @@ struct GesturesView: View {
                             Picker("Hold to activate", selection: $controller.modifier) {
                                 ForEach(ModifierRequirement.allCases) { Text($0.label).tag($0) }
                             }
+                            Slider(value: $controller.edgeWidth, in: 0.10...0.30, step: 0.02) {
+                                Text("Edge width \(Int((controller.edgeWidth * 100).rounded()))%")
+                                    .monospacedDigit()
+                                    .frame(width: 112, alignment: .leading)
+                            }
+                            Slider(value: $controller.sensitivity, in: 0.5...2.0, step: 0.1) {
+                                Text("Sensitivity \(controller.sensitivity.formatted(.number.precision(.fractionLength(1))))×")
+                                    .monospacedDigit()
+                                    .frame(width: 112, alignment: .leading)
+                            }
                             Toggle("Bottom quarter only", isOn: $controller.bottomOnly)
                             Toggle("Freeze pointer while sliding", isOn: $controller.freezePointer)
                             Toggle("Quarter-step movement", isOn: $controller.precise)
+                            Toggle("Fine control with modifiers", isOn: $controller.fineControlWithModifiers)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         VStack(alignment: .leading, spacing: 10) {
                             Toggle("Haptic feedback", isOn: $controller.haptics)
+                            if controller.haptics {
+                                Picker("Haptic strength", selection: $controller.hapticStrength) {
+                                    ForEach(HapticLevel.allCases) { Text($0.rawValue).tag($0) }
+                                }
+                            }
                             Toggle("Show Liquid Glass HUD", isOn: $controller.showHUD)
                             Toggle("Double-tap top-right to mute", isOn: $controller.quickMute)
                             Toggle("Bottom edge media controls", isOn: $controller.mediaStrip)
+                            if controller.mediaStrip {
+                                Toggle("Reverse media strip direction", isOn: $controller.mediaStripReverse)
+                                Toggle("Tap bottom edge to play/pause", isOn: $controller.tapToPlay)
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }

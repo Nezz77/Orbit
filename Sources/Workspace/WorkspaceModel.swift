@@ -105,11 +105,26 @@ final class WorkspaceModel {
         }
     }
 
+    var notchShowTimer: Bool {
+        didSet { defaults.set(notchShowTimer, forKey: "notch.showTimer") }
+    }
+
+    var notchShowBattery: Bool {
+        didSet { defaults.set(notchShowBattery, forKey: "notch.showBattery") }
+    }
+
+    var notchShowDownloads: Bool {
+        didSet { defaults.set(notchShowDownloads, forKey: "notch.showDownloads") }
+    }
+
     init() {
         appearance = OrbitAppearance(rawValue: UserDefaults.standard.string(forKey: "workspace.appearance") ?? "") ?? .system
         notchEnabled = UserDefaults.standard.bool(forKey: "notch.enabled")
         notchOpensOnHover = UserDefaults.standard.object(forKey: "notch.opensOnHover") as? Bool ?? true
         notchHoverDelay = min(1, max(0, UserDefaults.standard.object(forKey: "notch.hoverDelay") as? Double ?? 0.12))
+        notchShowTimer = UserDefaults.standard.object(forKey: "notch.showTimer") as? Bool ?? true
+        notchShowBattery = UserDefaults.standard.object(forKey: "notch.showBattery") as? Bool ?? true
+        notchShowDownloads = UserDefaults.standard.object(forKey: "notch.showDownloads") as? Bool ?? true
     }
 
     func attach(openWorkspace: @escaping () -> Void) {

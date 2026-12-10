@@ -154,6 +154,7 @@ struct PromptOverlayView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(model.placement == .fullscreen ? Color.black : .clear)
         .glassEffect(.regular, in: .rect(cornerRadius: model.placement == .fullscreen ? 0 : 22))
+        .opacity(model.overlayOpacity)
         .padding(model.placement == .fullscreen ? 0 : 5)
         .preferredColorScheme(.dark)
     }
@@ -210,13 +211,15 @@ struct PromptOverlayView: View {
             let index = line.id + offset
             var piece = AttributedString(offset == 0 ? word : " " + word)
             piece.foregroundColor = index == model.currentWord
-                ? Color(red: 0.62, green: 0.99, blue: 0.87)
+                ? model.fontColor.highlightColor
                 : .white.opacity(active ? 0.88 : 0.52)
             styled += piece
         }
         return Text(styled)
-            .font(.system(size: model.placement == .fullscreen ? model.fontSize * 1.65 : model.fontSize, weight: .medium))
-            .multilineTextAlignment(.center)
+            .font(.system(size: model.placement == .fullscreen ? model.fontSize * 1.65 : model.fontSize,
+                          weight: .medium,
+                          design: model.fontFamily.design))
+            .multilineTextAlignment(model.textAlignment.textAlignment)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity)
     }

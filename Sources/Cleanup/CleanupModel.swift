@@ -6,6 +6,7 @@ final class CleanupModel {
     private(set) var items: [CleanupItem] = []
     var selection: Set<URL> = []
     var category: CleanupCategory?
+    var dryRun = false
     private(set) var scanning = false
     private(set) var cleaning = false
     private(set) var hasScanned = false
@@ -54,6 +55,13 @@ final class CleanupModel {
     func moveSelectionToTrash() {
         guard !scanning, !cleaning, !selection.isEmpty else { return }
         let chosen = items.filter { selection.contains($0.id) }
+        if dryRun {
+            let total = chosen.reduce(Int64(0)) { $0 + $1.bytes }
+            let formatted = ByteCountFormatter.string(fromByteCount: total, countStyle: .file)
+            resultNotice = "Dry run: \(chosen.count.formatted()) \(chosen.count == 1 ? "item" : "items") (\(formatted)) would be moved to Trash."
+            failures = []
+            return
+        }
         cleaning = true
 
         Task {

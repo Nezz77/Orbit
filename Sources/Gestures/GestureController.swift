@@ -1,6 +1,22 @@
 import AppKit
 import Observation
 
+enum HapticLevel: String, CaseIterable, Identifiable {
+    case light = "Light"
+    case medium = "Medium"
+    case strong = "Strong"
+
+    var id: Self { self }
+
+    var strength: HapticStrength {
+        switch self {
+        case .light: .light
+        case .medium: .medium
+        case .strong: .strong
+        }
+    }
+}
+
 @MainActor @Observable
 final class GestureController: @preconcurrency SlideEngineDelegate {
     private(set) var isRunning = false
@@ -49,6 +65,24 @@ final class GestureController: @preconcurrency SlideEngineDelegate {
     }
     var modifier = ModifierRequirement(rawValue: UserDefaults.standard.string(forKey: "trackpad.modifier") ?? "") ?? .option {
         didSet { defaults.set(modifier.rawValue, forKey: "trackpad.modifier") }
+    }
+    var edgeWidth: Double = min(0.30, max(0.10, UserDefaults.standard.object(forKey: "trackpad.edgeWidth") as? Double ?? 0.18)) {
+        didSet { defaults.set(edgeWidth, forKey: "trackpad.edgeWidth") }
+    }
+    var sensitivity: Double = min(2.0, max(0.5, UserDefaults.standard.object(forKey: "trackpad.sensitivity") as? Double ?? 1.0)) {
+        didSet { defaults.set(sensitivity, forKey: "trackpad.sensitivity") }
+    }
+    var fineControlWithModifiers: Bool = UserDefaults.standard.object(forKey: "trackpad.fineControl") as? Bool ?? true {
+        didSet { defaults.set(fineControlWithModifiers, forKey: "trackpad.fineControl") }
+    }
+    var hapticStrength: HapticLevel = HapticLevel(rawValue: UserDefaults.standard.string(forKey: "trackpad.hapticStrength") ?? "") ?? .medium {
+        didSet { defaults.set(hapticStrength.rawValue, forKey: "trackpad.hapticStrength") }
+    }
+    var mediaStripReverse: Bool = UserDefaults.standard.bool(forKey: "trackpad.mediaStripReverse") {
+        didSet { defaults.set(mediaStripReverse, forKey: "trackpad.mediaStripReverse") }
+    }
+    var tapToPlay: Bool = UserDefaults.standard.bool(forKey: "trackpad.tapToPlay") {
+        didSet { defaults.set(tapToPlay, forKey: "trackpad.tapToPlay") }
     }
 
     @ObservationIgnored private let defaults = UserDefaults.standard
@@ -219,13 +253,17 @@ final class GestureController: @preconcurrency SlideEngineDelegate {
         var config = EngineConfiguration()
         config.leftEdge = left
         config.rightEdge = right
+        config.edgeWidth = edgeWidth
         config.bottomQuarterOnly = bottomOnly
+        config.sensitivity = sensitivity
         config.currentVolume = volume
         config.currentBrightness = brightness
         config.mediaStripEnabled = mediaStrip && hasAccessibility
-        config.tapToPlayEnabled = config.mediaStripEnabled
+        config.mediaStripReverse = mediaStripReverse
+        config.tapToPlayEnabled = config.mediaStripEnabled && tapToPlay
         config.quickMuteEnabled = quickMute && supportsVolume
         config.requireModifier = modifier
+        config.fineControlWithModifiers = fineControlWithModifiers
         config.preciseSliding = precise
         return config
     }
@@ -239,7 +277,7 @@ final class GestureController: @preconcurrency SlideEngineDelegate {
     func slideEngine(_ engine: SlideEngine, didEndSlide target: EdgeAction, level: Double) {}
 
     func slideEngine(_ engine: SlideEngine, didTick target: EdgeAction, level: Double) {
-        if haptics, canAdjust(target) { Haptics.shared.tick(.medium) }
+        if haptics, canAdjust(target) { Haptics.shared.tick(hapticStrength.strength) }
     }
 
     func slideEngine(_ engine: SlideEngine, didRecognize command: MediaCommand) {
