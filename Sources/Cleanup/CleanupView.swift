@@ -79,7 +79,15 @@ struct CleanupView: View {
             }
             Spacer()
             if model.cleaning { ProgressView().controlSize(.small) }
-            Button("Move to Trash…", systemImage: "trash") { confirming = true }
+            Toggle("Dry run", isOn: $model.dryRun)
+                .toggleStyle(.switch)
+            Button(model.dryRun ? "Preview Cleanup…" : "Move to Trash…", systemImage: model.dryRun ? "eye" : "trash") {
+                if model.dryRun {
+                    model.moveSelectionToTrash()
+                } else {
+                    confirming = true
+                }
+            }
                 .buttonStyle(.glass)
                 .controlSize(.large)
                 .disabled(model.selection.isEmpty || model.cleaning)

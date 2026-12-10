@@ -6,8 +6,14 @@ enum CleanupCategory: String, CaseIterable, Identifiable, Sendable {
     case caches = "App caches"
     case logs = "User logs"
     case xcode = "Xcode DerivedData"
+    case xcodeArchives = "Xcode Archives"
+    case xcodeDeviceSupport = "Xcode DeviceSupport"
+    case iosBackups = "iOS Backups"
     case homebrew = "Homebrew cache"
     case npm = "npm cache"
+    case cocoapods = "CocoaPods cache"
+    case yarn = "Yarn cache"
+    case pip = "pip cache"
 
     var id: Self { self }
 
@@ -16,8 +22,14 @@ enum CleanupCategory: String, CaseIterable, Identifiable, Sendable {
         case .caches: "Library/Caches"
         case .logs: "Library/Logs"
         case .xcode: "Library/Developer/Xcode/DerivedData"
+        case .xcodeArchives: "Library/Developer/Xcode/Archives"
+        case .xcodeDeviceSupport: "Library/Developer/Xcode/iOS DeviceSupport"
+        case .iosBackups: "Library/Application Support/MobileSync/Backup"
         case .homebrew: "Library/Caches/Homebrew"
         case .npm: ".npm/_cacache"
+        case .cocoapods: "Library/Caches/CocoaPods"
+        case .yarn: "Library/Caches/Yarn"
+        case .pip: "Library/Caches/pip"
         }
     }
 
@@ -26,8 +38,13 @@ enum CleanupCategory: String, CaseIterable, Identifiable, Sendable {
         case .caches: "shippingbox"
         case .logs: "list.bullet.rectangle"
         case .xcode: "hammer"
+        case .xcodeArchives: "archivebox"
+        case .xcodeDeviceSupport: "iphone"
+        case .iosBackups: "externaldrive.badge.timemachine"
         case .homebrew: "mug"
-        case .npm: "cube.transparent"
+        case .npm, .yarn: "cube.transparent"
+        case .cocoapods: "shippingbox.and.arrow.backward"
+        case .pip: "terminal"
         }
     }
 }
@@ -91,8 +108,8 @@ struct CleanupEngine: Sendable {
             }
 
             for child in children {
-                // Homebrew gets its own row group so no two choices can include the same files.
-                if category == .caches && child.lastPathComponent == "Homebrew" { continue }
+                // Dedicated cache categories get their own row group so no two choices overlap.
+                if category == .caches && ["Homebrew", "CocoaPods", "Yarn", "pip"].contains(child.lastPathComponent) { continue }
                 guard let itemIdentity = identity(at: child), itemIdentity.device == rootIdentity.device,
                       itemIdentity.mode == S_IFDIR || itemIdentity.mode == S_IFREG else { continue }
                 let (bytes, complete) = measure(child, itemIdentity: itemIdentity)
