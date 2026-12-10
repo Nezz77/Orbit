@@ -1,0 +1,12 @@
+Orbit uses the notch shape and panel setup from Atoll (DynamicIsland),
+Copyright (C) 2024-2026 Atoll Contributors.
+
+Atoll adapted this code from the boring.notch project, which is licensed
+under the GNU General Public License v3.0. Atoll's source headers permit
+use under version 3 of the license or any later version.
+
+Orbit adapted these files on 2026-11-28 for its display geometry, hover
+transitions, and media, timer, and download controls.
+
+Upstream: https://github.com/Ebullioscopic/Atoll
+See Atoll.txt for the full GPL v3 text.

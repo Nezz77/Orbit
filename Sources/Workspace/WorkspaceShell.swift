@@ -4,15 +4,13 @@ import SwiftUI
 struct WorkspaceShell: View {
     let workspace: WorkspaceModel
     @Environment(\.openWindow) private var openWindow
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         HStack(spacing: 0) {
             sidebar
-                .frame(width: 200)
-            Rectangle()
-                .fill(.primary.opacity(scheme == .dark ? 0.10 : 0.08))
-                .frame(width: 1)
+                .frame(width: 204)
+                .padding(.vertical, 10)
+                .padding(.leading, 10)
 
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -78,7 +76,7 @@ struct WorkspaceShell: View {
         .padding(.horizontal, 13)
         .padding(.bottom, 14)
         .frame(maxHeight: .infinity)
-        .background(scheme == .dark ? Color.black.opacity(0.17) : Color.white.opacity(0.39))
+        .glassEffect(.regular, in: .rect(cornerRadius: 18))
     }
 
     @ViewBuilder

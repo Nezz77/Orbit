@@ -2,43 +2,87 @@ import SwiftUI
 
 struct NotchOverlayView: View {
     let workspace: WorkspaceModel
-    let expanded: Bool
+    let presentation: NotchPresentation
+    let open: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Group {
-            if expanded { controls }
-            else { compact }
+        let geometry = presentation.geometry
+        let expanded = presentation.isExpanded
+        let size = expanded ? geometry.expandedSize : geometry.compactSize
+        let shape = NotchShape(expanded: expanded)
+
+        ZStack(alignment: .top) {
+            Button(action: open) {
+                compact
+                    .frame(width: geometry.compactSize.width, height: geometry.compactSize.height)
+                    .contentShape(NotchShape(expanded: false))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Open Orbit notch")
+            .opacity(expanded ? 0 : 1)
+            .accessibilityHidden(expanded)
+            .allowsHitTesting(!expanded)
+
+            controls
+                .frame(width: geometry.expandedSize.width, height: geometry.expandedSize.height, alignment: .top)
+                .opacity(expanded ? 1 : 0)
+                .accessibilityHidden(!expanded)
+                .allowsHitTesting(expanded)
         }
-        .padding(4)
+        .frame(width: size.width, height: size.height, alignment: .top)
+        .background(.black)
+        .clipShape(shape)
+        .contentShape(shape)
+        .shadow(color: .black.opacity(expanded ? 0.55 : 0), radius: 9, y: 5)
+        .animation(reduceMotion ? nil : .spring(response: expanded ? 0.42 : 0.45, dampingFraction: 1), value: expanded)
+        .frame(width: geometry.windowFrame.width, height: geometry.windowFrame.height, alignment: .top)
+        .ignoresSafeArea()
+        .environment(\.colorScheme, .dark)
+        .accessibilityIdentifier("OrbitNotch")
+        .onChange(of: expanded) { _, isExpanded in
+            if isExpanded { workspace.gestures.updatePermissions() }
+        }
     }
 
     private var compact: some View {
-        HStack(spacing: 9) {
-            Image(systemName: "circle.dotted.circle")
-                .foregroundStyle(Color.orbitAccent)
-            Text(workspace.activity.timerRunning ? workspace.activity.timerText : "Orbit")
-                .fontWeight(.semibold)
-                .monospacedDigit()
-            Spacer(minLength: 0)
-            if workspace.downloads.activeCount > 0 {
-                Label(workspace.downloads.activeCount.formatted(), systemImage: "arrow.down")
-                    .foregroundStyle(Color.orbitBlue)
+        let cutoutWidth = presentation.geometry.cutoutWidth
+        return HStack(spacing: 0) {
+            HStack(spacing: 4) {
+                Image(systemName: "circle.dotted.circle")
+                    .foregroundStyle(Color.orbitAccent)
+                if workspace.activity.timerRunning {
+                    Text(workspace.activity.timerText)
+                } else if cutoutWidth == 0 {
+                    Text("Orbit")
+                }
             }
-            Image(systemName: workspace.activity.batterySymbol)
-                .foregroundStyle(Color.orbitMint)
-            if workspace.activity.batteryLevel != nil {
-                Text(workspace.activity.batteryText).monospacedDigit()
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Color.clear.frame(width: cutoutWidth)
+                .accessibilityHidden(true)
+
+            HStack(spacing: 4) {
+                if workspace.downloads.activeCount > 0 {
+                    Label(workspace.downloads.activeCount.formatted(), systemImage: "arrow.down")
+                        .foregroundStyle(Color.orbitBlue)
+                } else if workspace.activity.batteryLevel != nil {
+                    Text(workspace.activity.batteryText)
+                }
+                Image(systemName: workspace.activity.batterySymbol)
+                    .foregroundStyle(Color.orbitMint)
             }
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .font(.system(size: 11, weight: .medium))
-        .padding(.horizontal, 13)
-        .frame(maxHeight: .infinity)
-        .glassEffect(.regular, in: .capsule)
+        .font(.system(size: 11, weight: .semibold))
+        .monospacedDigit()
+        .lineLimit(1)
+        .padding(.horizontal, 12)
         .accessibilityElement(children: .combine)
     }
 
     private var controls: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 8) {
                 OrbitMark(size: 23)
                 Text("Orbit")
@@ -101,10 +145,9 @@ struct NotchOverlayView: View {
                     .font(.system(size: 11))
             }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .glassEffect(.regular, in: .rect(cornerRadius: 24))
-        .onAppear { workspace.gestures.updatePermissions() }
+        .padding(.horizontal, 22)
+        .padding(.top, presentation.geometry.controlTopPadding)
+        .padding(.bottom, 12)
     }
 }
 
@@ -118,6 +161,27 @@ struct NotchSettingsView: View {
             WorkspaceHeader(title: "Notch", subtitle: "Keep your system status and quick controls beside the camera.") {
                 Toggle("Show notch", isOn: $workspace.notchEnabled)
                     .toggleStyle(.switch)
+            }
+
+            OrbitCard {
+                VStack(alignment: .leading, spacing: 12) {
+                    Picker("Open notch", selection: $workspace.notchOpensOnHover) {
+                        Text("On hover").tag(true)
+                        Text("On click").tag(false)
+                    }
+                    .pickerStyle(.segmented)
+
+                    if workspace.notchOpensOnHover {
+                        HStack {
+                            Slider(value: $workspace.notchHoverDelay, in: 0...1, step: 0.02) {
+                                Text("Hover delay")
+                            }
+                            Text("\(Int((workspace.notchHoverDelay * 1_000).rounded())) ms")
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
+                    }
+                }
             }
 
             GlassEffectContainer(spacing: 14) {

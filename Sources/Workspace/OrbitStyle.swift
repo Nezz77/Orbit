@@ -118,18 +118,14 @@ extension WorkspaceHeader where Action == EmptyView {
 
 struct OrbitCard<Content: View>: View {
     var padding: CGFloat = 18
+    var interactive: Bool = false
     @ViewBuilder var content: Content
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                RoundedRectangle(cornerRadius: 19)
-                    .fill(scheme == .dark ? .white.opacity(0.045) : .white.opacity(0.69))
-                    .strokeBorder(scheme == .dark ? .white.opacity(0.10) : .black.opacity(0.075), lineWidth: 1)
-            }
+            .glassEffect(interactive ? .regular.interactive() : .regular, in: .rect(cornerRadius: 19))
     }
 }
 

@@ -91,9 +91,25 @@ final class WorkspaceModel {
         }
     }
 
+    var notchOpensOnHover: Bool {
+        didSet {
+            defaults.set(notchOpensOnHover, forKey: "notch.opensOnHover")
+            applyNotchInteraction()
+        }
+    }
+
+    var notchHoverDelay: Double {
+        didSet {
+            defaults.set(notchHoverDelay, forKey: "notch.hoverDelay")
+            applyNotchInteraction()
+        }
+    }
+
     init() {
         appearance = OrbitAppearance(rawValue: UserDefaults.standard.string(forKey: "workspace.appearance") ?? "") ?? .system
         notchEnabled = UserDefaults.standard.bool(forKey: "notch.enabled")
+        notchOpensOnHover = UserDefaults.standard.object(forKey: "notch.opensOnHover") as? Bool ?? true
+        notchHoverDelay = min(1, max(0, UserDefaults.standard.object(forKey: "notch.hoverDelay") as? Double ?? 0.12))
     }
 
     func attach(openWorkspace: @escaping () -> Void) {
@@ -101,11 +117,13 @@ final class WorkspaceModel {
         guard !started else { return }
         started = true
 
-        notchPanel.root = { [weak self] expanded in
+        notchPanel.root = { [weak self] presentation in
             guard let self else { return AnyView(EmptyView()) }
-            return AnyView(NotchOverlayView(workspace: self, expanded: expanded)
-                .preferredColorScheme(self.appearance.colorScheme))
+            return AnyView(NotchOverlayView(workspace: self, presentation: presentation) { [weak self] in
+                self?.notchPanel.open()
+            })
         }
+        applyNotchInteraction()
         prompter.onPresentationChange = { [weak self] in self?.updateNotch() }
         gestures.start()
         activity.start()
@@ -135,12 +153,15 @@ final class WorkspaceModel {
         notchPanel.isEnabled = notchEnabled && !prompter.isPresenting
     }
 
+    private func applyNotchInteraction() {
+        notchPanel.configure(opensOnHover: notchOpensOnHover, hoverDelay: notchHoverDelay)
+    }
+
     private func applyAppearance() {
         switch appearance {
         case .system: NSApp.appearance = nil
         case .light: NSApp.appearance = NSAppearance(named: .aqua)
         case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
         }
-        notchPanel.refresh()
     }
 }
