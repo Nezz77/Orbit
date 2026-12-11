@@ -82,6 +82,41 @@ enum PromptAlignment: String, CaseIterable, Identifiable {
     }
 }
 
+enum PromptMirrorAxis: String, CaseIterable, Identifiable {
+    case horizontal = "Horizontal"
+    case vertical = "Vertical"
+    case both = "Both"
+
+    var id: Self { self }
+    var scaleX: CGFloat { (self == .horizontal || self == .both) ? -1 : 1 }
+    var scaleY: CGFloat { (self == .vertical || self == .both) ? -1 : 1 }
+}
+
+enum PromptReadingPosition: String, CaseIterable, Identifiable {
+    case centered = "Centered"
+    case nearTop = "Near Top"
+
+    var id: Self { self }
+    var anchor: UnitPoint { self == .centered ? .center : .top }
+}
+
+enum PromptCueBrightness: String, CaseIterable, Identifiable {
+    case dim = "Dim"
+    case low = "Low"
+    case medium = "Medium"
+    case bright = "Bright"
+
+    var id: Self { self }
+    var unreadOpacity: Double {
+        switch self {
+        case .dim: 0.2
+        case .low: 0.35
+        case .medium: 0.52
+        case .bright: 0.8
+        }
+    }
+}
+
 struct PromptLine: Identifiable {
     let id: Int
     let words: [String]
@@ -127,6 +162,21 @@ final class PrompterModel {
     var overlayOpacity: Double {
         didSet { defaults.set(overlayOpacity, forKey: "prompter.opacity") }
     }
+    var mirrorAxis: PromptMirrorAxis {
+        didSet { defaults.set(mirrorAxis.rawValue, forKey: "prompter.mirrorAxis") }
+    }
+    var readingPosition: PromptReadingPosition {
+        didSet { defaults.set(readingPosition.rawValue, forKey: "prompter.readingPosition") }
+    }
+    var cueBrightness: PromptCueBrightness {
+        didSet { defaults.set(cueBrightness.rawValue, forKey: "prompter.cueBrightness") }
+    }
+    var overlayWidth: Double {
+        didSet { defaults.set(overlayWidth, forKey: "prompter.overlayWidth") }
+    }
+    var overlayHeight: Double {
+        didSet { defaults.set(overlayHeight, forKey: "prompter.overlayHeight") }
+    }
 
     private(set) var isPresenting = false
     private(set) var isPlaying = false
@@ -166,6 +216,11 @@ final class PrompterModel {
         fontColor = PromptFontColor(rawValue: defaults.string(forKey: "prompter.fontColor") ?? "") ?? .white
         textAlignment = PromptAlignment(rawValue: defaults.string(forKey: "prompter.alignment") ?? "") ?? .center
         overlayOpacity = min(1.0, max(0.45, defaults.object(forKey: "prompter.opacity") as? Double ?? 1.0))
+        mirrorAxis = PromptMirrorAxis(rawValue: defaults.string(forKey: "prompter.mirrorAxis") ?? "") ?? .horizontal
+        readingPosition = PromptReadingPosition(rawValue: defaults.string(forKey: "prompter.readingPosition") ?? "") ?? .centered
+        cueBrightness = PromptCueBrightness(rawValue: defaults.string(forKey: "prompter.cueBrightness") ?? "") ?? .medium
+        overlayWidth = min(840, max(480, defaults.object(forKey: "prompter.overlayWidth") as? Double ?? 620))
+        overlayHeight = min(500, max(200, defaults.object(forKey: "prompter.overlayHeight") as? Double ?? 256))
     }
 
     var wordCount: Int { script.split(whereSeparator: \.isWhitespace).count }
@@ -319,7 +374,9 @@ final class PrompterModel {
     private func openOverlay() {
         if !isPresenting {
             isPresenting = true
-            overlay.show(placement: placement, view: PromptOverlayView(model: self)) { [weak self] in self?.stop() }
+            overlay.overlayWidth = overlayWidth
+        overlay.overlayHeight = overlayHeight
+        overlay.show(placement: placement, view: PromptOverlayView(model: self)) { [weak self] in self?.stop() }
             onPresentationChange?()
         }
     }
