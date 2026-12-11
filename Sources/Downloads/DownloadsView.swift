@@ -50,6 +50,22 @@ struct DownloadsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
+                    HStack(spacing: 16) {
+                        Toggle("Auto-start", isOn: $manager.autoStart)
+                        Toggle("Sort by type", isOn: $manager.useCategoryFolders)
+                        Toggle("Prune deleted", isOn: $manager.removeDeletedFiles)
+                        Spacer()
+                        Picker("Timeout", selection: $manager.timeoutSeconds) {
+                            ForEach([15, 30, 60, 120], id: \.self) { secs in
+                                Text("\(secs)s").tag(secs)
+                            }
+                        }
+                        .fixedSize()
+                    }
+                    .toggleStyle(.switch)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
                     if let message = manager.entryError {
                         Text(message).font(.caption).foregroundStyle(Color.orbitAmber)
                     }

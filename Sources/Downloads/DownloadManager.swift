@@ -54,6 +54,25 @@ final class DownloadManager {
         didSet { defaults.set(soundOnComplete, forKey: "downloads.soundOnComplete") }
     }
 
+    var autoStart: Bool {
+        didSet { defaults.set(autoStart, forKey: "downloads.autoStart") }
+    }
+
+    var useCategoryFolders: Bool {
+        didSet { defaults.set(useCategoryFolders, forKey: "downloads.useCategoryFolders") }
+    }
+
+    var timeoutSeconds: Int {
+        didSet { defaults.set(timeoutSeconds, forKey: "downloads.timeoutSeconds") }
+    }
+
+    var removeDeletedFiles: Bool {
+        didSet {
+            defaults.set(removeDeletedFiles, forKey: "downloads.removeDeletedFiles")
+            if removeDeletedFiles { pruneDeletedFiles() }
+        }
+    }
+
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let storage: URL
     @ObservationIgnored private var started = false
@@ -88,6 +107,10 @@ final class DownloadManager {
         }
         maxConcurrent = min(5, max(1, defaults.object(forKey: "downloads.parallel") as? Int ?? 3))
         soundOnComplete = defaults.object(forKey: "downloads.soundOnComplete") as? Bool ?? true
+        autoStart = defaults.object(forKey: "downloads.autoStart") as? Bool ?? true
+        useCategoryFolders = defaults.bool(forKey: "downloads.useCategoryFolders")
+        timeoutSeconds = defaults.object(forKey: "downloads.timeoutSeconds") as? Int ?? 60
+        removeDeletedFiles = defaults.bool(forKey: "downloads.removeDeletedFiles")
         let state = storage.appending(path: "Queue.json")
         do {
             items = try JSONDecoder().decode([DownloadItem].self, from: Data(contentsOf: state))
@@ -119,7 +142,35 @@ final class DownloadManager {
     func start() {
         guard !started else { return }
         started = true
+        if removeDeletedFiles { pruneDeletedFiles() }
         schedule()
+    }
+
+    private func pruneDeletedFiles() {
+        let before = items.count
+        items.removeAll { item in
+            item.phase == .completed &&
+            item.savedFile.map { !FileManager.default.fileExists(atPath: $0.path) } == true
+        }
+        if items.count != before { persist() }
+    }
+
+    private func destinationFolder(for filename: String) -> URL {
+        guard useCategoryFolders else { return folder }
+        let ext = (filename as NSString).pathExtension.lowercased()
+        let subfolder: String
+        switch ext {
+        case "jpg", "jpeg", "png", "gif", "webp", "heic", "svg": subfolder = "Images"
+        case "mp4", "mov", "mkv", "avi", "webm": subfolder = "Videos"
+        case "mp3", "wav", "flac", "aac", "m4a": subfolder = "Audio"
+        case "zip", "tar", "gz", "7z", "rar", "xz": subfolder = "Archives"
+        case "dmg", "pkg", "iso", "app": subfolder = "Installers"
+        case "pdf", "doc", "docx", "txt", "md", "csv", "xlsx": subfolder = "Documents"
+        default: return folder
+        }
+        let target = folder.appending(path: subfolder, directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+        return target
     }
 
     @discardableResult
@@ -133,10 +184,12 @@ final class DownloadManager {
             return false
         }
         entryError = nil
-        let item = DownloadItem(id: UUID(), source: source, folder: folder, name: DownloadFiles.filename(for: nil, source: source))
+        let initialName = DownloadFiles.filename(for: nil, source: source)
+        var item = DownloadItem(id: UUID(), source: source, folder: destinationFolder(for: initialName), name: initialName)
+        if !autoStart { item.phase = .paused }
         items.insert(item, at: 0)
         persist()
-        if started { schedule() }
+        if started && autoStart { schedule() }
         return true
     }
 
@@ -240,7 +293,9 @@ final class DownloadManager {
         } else {
             items[index].received = 0
             items[index].total = nil
-            task = session.downloadTask(with: item.source)
+            var request = URLRequest(url: item.source)
+            request.timeoutInterval = TimeInterval(timeoutSeconds)
+            task = session.downloadTask(with: request)
         }
         items[index].phase = .downloading
         active[task.taskIdentifier] = Transfer(
