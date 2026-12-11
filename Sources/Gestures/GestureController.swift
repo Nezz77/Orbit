@@ -84,6 +84,9 @@ final class GestureController: @preconcurrency SlideEngineDelegate {
     var tapToPlay: Bool = UserDefaults.standard.bool(forKey: "trackpad.tapToPlay") {
         didSet { defaults.set(tapToPlay, forKey: "trackpad.tapToPlay") }
     }
+    var flipVerticalEdges: Bool = UserDefaults.standard.bool(forKey: "trackpad.flipVerticalEdges") {
+        didSet { defaults.set(flipVerticalEdges, forKey: "trackpad.flipVerticalEdges") }
+    }
 
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private let monitor = TrackpadMonitor()
@@ -265,6 +268,7 @@ final class GestureController: @preconcurrency SlideEngineDelegate {
         config.requireModifier = modifier
         config.fineControlWithModifiers = fineControlWithModifiers
         config.preciseSliding = precise
+        config.flipVerticalEdges = flipVerticalEdges
         return config
     }
 

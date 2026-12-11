@@ -17,6 +17,7 @@ public struct EngineConfiguration: Equatable, Sendable {
     public var requireModifier: ModifierRequirement = .none
     public var fineControlWithModifiers: Bool = true
     public var preciseSliding: Bool = false
+    public var flipVerticalEdges: Bool = false
 
     public init() {}
 }
@@ -200,7 +201,8 @@ public final class SlideEngine {
 
             let geometry = EdgeGeometry(edgeWidth: config.edgeWidth, bottomQuarterOnly: config.bottomQuarterOnly)
             let span = geometry.travelSpan(for: edge)
-            let raw = startLevel + (dy / span) * config.sensitivity
+            let signedDy = config.flipVerticalEdges ? -dy : dy
+            let raw = startLevel + (signedDy / span) * config.sensitivity
             let clamped = min(max(raw, 0), 1)
 
             let steps = isFine(config: config) ? 64.0 : 16.0

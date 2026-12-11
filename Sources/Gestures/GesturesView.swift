@@ -59,6 +59,7 @@ struct GesturesView: View {
                                     .frame(width: 112, alignment: .leading)
                             }
                             Toggle("Bottom quarter only", isOn: $controller.bottomOnly)
+                            Toggle("Flip vertical slide direction", isOn: $controller.flipVerticalEdges)
                             Toggle("Freeze pointer while sliding", isOn: $controller.freezePointer)
                             Toggle("Quarter-step movement", isOn: $controller.precise)
                             Toggle("Fine control with modifiers", isOn: $controller.fineControlWithModifiers)
