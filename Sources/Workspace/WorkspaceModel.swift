@@ -117,6 +117,14 @@ final class WorkspaceModel {
         didSet { defaults.set(notchShowDownloads, forKey: "notch.showDownloads") }
     }
 
+    var notchShowCPU: Bool {
+        didSet { defaults.set(notchShowCPU, forKey: "notch.showCPU") }
+    }
+
+    var notchShowMedia: Bool {
+        didSet { defaults.set(notchShowMedia, forKey: "notch.showMedia") }
+    }
+
     init() {
         appearance = OrbitAppearance(rawValue: UserDefaults.standard.string(forKey: "workspace.appearance") ?? "") ?? .system
         notchEnabled = UserDefaults.standard.bool(forKey: "notch.enabled")
@@ -125,6 +133,8 @@ final class WorkspaceModel {
         notchShowTimer = UserDefaults.standard.object(forKey: "notch.showTimer") as? Bool ?? true
         notchShowBattery = UserDefaults.standard.object(forKey: "notch.showBattery") as? Bool ?? true
         notchShowDownloads = UserDefaults.standard.object(forKey: "notch.showDownloads") as? Bool ?? true
+        notchShowCPU = UserDefaults.standard.object(forKey: "notch.showCPU") as? Bool ?? true
+        notchShowMedia = UserDefaults.standard.object(forKey: "notch.showMedia") as? Bool ?? true
     }
 
     func attach(openWorkspace: @escaping () -> Void) {

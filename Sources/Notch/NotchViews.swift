@@ -103,9 +103,11 @@ struct NotchOverlayView: View {
                 Label(workspace.activity.batteryText, systemImage: workspace.activity.batterySymbol)
                     .foregroundStyle(Color.orbitMint)
                 Spacer(minLength: 0)
-                Label(workspace.activity.cpuText, systemImage: "cpu")
-                    .foregroundStyle(.secondary)
-                Spacer(minLength: 0)
+                if workspace.notchShowCPU {
+                    Label(workspace.activity.cpuText, systemImage: "cpu")
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                }
                 if workspace.downloads.activeCount > 0 {
                     Button {
                         workspace.navigate(.downloads)
@@ -133,18 +135,26 @@ struct NotchOverlayView: View {
                 }
             }
 
-            Divider()
+            if workspace.notchShowMedia {
+                Divider()
 
-            HStack(spacing: 7) {
-                MediaButtons(controller: workspace.gestures)
-                Spacer(minLength: 0)
-                TimerControls(activity: workspace.activity)
-            }
+                HStack(spacing: 7) {
+                    MediaButtons(controller: workspace.gestures)
+                    Spacer(minLength: 0)
+                    TimerControls(activity: workspace.activity)
+                }
 
-            if !workspace.gestures.hasAccessibility {
-                Button("Allow media controls") { workspace.gestures.requestAccessibility() }
-                    .buttonStyle(.link)
-                    .font(.system(size: 11))
+                if !workspace.gestures.hasAccessibility {
+                    Button("Allow media controls") { workspace.gestures.requestAccessibility() }
+                        .buttonStyle(.link)
+                        .font(.system(size: 11))
+                }
+            } else {
+                Divider()
+                HStack(spacing: 7) {
+                    Spacer(minLength: 0)
+                    TimerControls(activity: workspace.activity)
+                }
             }
         }
         .padding(.horizontal, 22)
@@ -189,6 +199,11 @@ struct NotchSettingsView: View {
                         Toggle("Show timer in notch", isOn: $workspace.notchShowTimer)
                         Toggle("Show battery in notch", isOn: $workspace.notchShowBattery)
                         Toggle("Show active downloads", isOn: $workspace.notchShowDownloads)
+                    }
+                    .toggleStyle(.switch)
+                    HStack(spacing: 18) {
+                        Toggle("Show CPU in expanded notch", isOn: $workspace.notchShowCPU)
+                        Toggle("Show media controls in notch", isOn: $workspace.notchShowMedia)
                     }
                     .toggleStyle(.switch)
                 }
@@ -286,6 +301,7 @@ struct NotchSettingsView: View {
 
 private struct TimerControls: View {
     let activity: NotchActivity
+    @State private var customMinutes = 20
 
     var body: some View {
         if activity.timerRunning {
@@ -301,16 +317,25 @@ private struct TimerControls: View {
                 .accessibilityLabel("Stop timer")
             }
         } else {
-            Menu {
-                ForEach([1, 5, 10, 15, 25, 30, 45, 60], id: \.self) { minutes in
-                    Button(minutes == 1 ? "1 minute" : "\(minutes) minutes") {
-                        activity.startTimer(minutes: minutes)
+            HStack(spacing: 8) {
+                Menu {
+                    ForEach([1, 5, 10, 15, 25, 30, 45, 60], id: \.self) { minutes in
+                        Button(minutes == 1 ? "1 minute" : "\(minutes) minutes") {
+                            activity.startTimer(minutes: minutes)
+                        }
                     }
+                } label: {
+                    Label("Start Timer", systemImage: "timer")
                 }
-            } label: {
-                Label("Start Timer", systemImage: "timer")
+                .fixedSize()
+
+                Stepper("\(customMinutes)m", value: $customMinutes, in: 1...120)
+                    .fixedSize()
+                Button("Set") {
+                    activity.startTimer(minutes: customMinutes)
+                }
+                .buttonStyle(.glass)
             }
-            .fixedSize()
         }
     }
 }
