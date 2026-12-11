@@ -163,6 +163,14 @@ struct OrbitSettingsView: View {
             }
             OrbitCard {
                 VStack(alignment: .leading, spacing: 12) {
+                    OrbitSectionTitle(title: "App behavior")
+                    Toggle("Launch Orbit at login", isOn: $workspace.launchAtLogin)
+                    Toggle("Hide Dock icon (run in menu bar)", isOn: $workspace.hideDockIcon)
+                }
+                .toggleStyle(.switch)
+            }
+            OrbitCard {
+                VStack(alignment: .leading, spacing: 12) {
                     OrbitSectionTitle(title: "About Orbit")
                     Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0")")
                         .foregroundStyle(.secondary)

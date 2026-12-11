@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import ServiceManagement
 import SwiftUI
 
 enum WorkspacePage: String, CaseIterable, Identifiable {
@@ -117,6 +118,28 @@ final class WorkspaceModel {
         didSet { defaults.set(notchShowDownloads, forKey: "notch.showDownloads") }
     }
 
+    var notchShowCPU: Bool {
+        didSet { defaults.set(notchShowCPU, forKey: "notch.showCPU") }
+    }
+
+    var notchShowMedia: Bool {
+        didSet { defaults.set(notchShowMedia, forKey: "notch.showMedia") }
+    }
+
+    var launchAtLogin: Bool {
+        didSet {
+            defaults.set(launchAtLogin, forKey: "workspace.launchAtLogin")
+            if started { applyLaunchAtLogin() }
+        }
+    }
+
+    var hideDockIcon: Bool {
+        didSet {
+            defaults.set(hideDockIcon, forKey: "workspace.hideDockIcon")
+            if started { applyDockPolicy() }
+        }
+    }
+
     init() {
         appearance = OrbitAppearance(rawValue: UserDefaults.standard.string(forKey: "workspace.appearance") ?? "") ?? .system
         notchEnabled = UserDefaults.standard.bool(forKey: "notch.enabled")
@@ -125,6 +148,10 @@ final class WorkspaceModel {
         notchShowTimer = UserDefaults.standard.object(forKey: "notch.showTimer") as? Bool ?? true
         notchShowBattery = UserDefaults.standard.object(forKey: "notch.showBattery") as? Bool ?? true
         notchShowDownloads = UserDefaults.standard.object(forKey: "notch.showDownloads") as? Bool ?? true
+        notchShowCPU = UserDefaults.standard.object(forKey: "notch.showCPU") as? Bool ?? true
+        notchShowMedia = UserDefaults.standard.object(forKey: "notch.showMedia") as? Bool ?? true
+        launchAtLogin = UserDefaults.standard.bool(forKey: "workspace.launchAtLogin")
+        hideDockIcon = UserDefaults.standard.bool(forKey: "workspace.hideDockIcon")
     }
 
     func attach(openWorkspace: @escaping () -> Void) {
@@ -144,6 +171,7 @@ final class WorkspaceModel {
         activity.start()
         downloads.start()
         applyAppearance()
+        applyDockPolicy()
         updateNotch()
         termination = NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification,
@@ -177,6 +205,22 @@ final class WorkspaceModel {
         case .system: NSApp.appearance = nil
         case .light: NSApp.appearance = NSAppearance(named: .aqua)
         case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
+        }
+    }
+
+    private func applyDockPolicy() {
+        NSApp.setActivationPolicy(hideDockIcon ? .accessory : .regular)
+    }
+
+    private func applyLaunchAtLogin() {
+        do {
+            if launchAtLogin {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+        } catch {
+            launchAtLogin = SMAppService.mainApp.status == .enabled
         }
     }
 }

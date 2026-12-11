@@ -148,7 +148,30 @@ struct PrompterView: View {
                                     .frame(width: 96, alignment: .leading)
                             }
                             .accessibilityLabel("Overlay opacity")
-                            Toggle("Mirror script horizontally", isOn: $prompter.mirrored)
+                            Picker("Reading position", selection: $prompter.readingPosition) {
+                                ForEach(PromptReadingPosition.allCases) { Text($0.rawValue).tag($0) }
+                            }
+                            Picker("Unread brightness", selection: $prompter.cueBrightness) {
+                                ForEach(PromptCueBrightness.allCases) { Text($0.rawValue).tag($0) }
+                            }
+                            if prompter.placement != .fullscreen {
+                                Slider(value: $prompter.overlayWidth, in: 480...840, step: 20) {
+                                    Text("Width \(Int(prompter.overlayWidth)) pt")
+                                        .monospacedDigit()
+                                        .frame(width: 96, alignment: .leading)
+                                }
+                                Slider(value: $prompter.overlayHeight, in: 200...500, step: 16) {
+                                    Text("Height \(Int(prompter.overlayHeight)) pt")
+                                        .monospacedDigit()
+                                        .frame(width: 96, alignment: .leading)
+                                }
+                            }
+                            Toggle("Mirror script", isOn: $prompter.mirrored)
+                            if prompter.mirrored {
+                                Picker("Mirror axis", selection: $prompter.mirrorAxis) {
+                                    ForEach(PromptMirrorAxis.allCases) { Text($0.rawValue).tag($0) }
+                                }
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }

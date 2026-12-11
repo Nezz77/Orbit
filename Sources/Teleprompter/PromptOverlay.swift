@@ -4,6 +4,8 @@ import SwiftUI
 @MainActor
 final class PromptOverlayController: NSObject, NSWindowDelegate {
     var targetScreen: NSScreen?
+    var overlayWidth: Double = 620
+    var overlayHeight: Double = 256
     private var window: PromptWindow?
     private var screenObservation: NSObjectProtocol?
     private var placement: PromptPlacement = .notch
@@ -69,11 +71,12 @@ final class PromptOverlayController: NSObject, NSWindowDelegate {
         let frame: CGRect
         switch placement {
         case .notch:
-            let width = min(620, visible.width - 20)
-            frame = CGRect(x: screen.frame.midX - width / 2, y: visible.maxY - 260, width: width, height: 256)
+            let width = min(overlayWidth, visible.width - 20)
+            let height = min(overlayHeight, visible.height - 40)
+            frame = CGRect(x: screen.frame.midX - width / 2, y: visible.maxY - height - 4, width: width, height: height)
         case .floating:
-            let width = min(670, visible.width - 20)
-            let height = min(365, visible.height - 20)
+            let width = min(max(overlayWidth, 500), visible.width - 20)
+            let height = min(max(overlayHeight, 260), visible.height - 20)
             frame = CGRect(x: visible.midX - width / 2, y: visible.midY - height / 2, width: width, height: height)
         case .fullscreen:
             frame = screen.frame
@@ -183,10 +186,13 @@ struct PromptOverlayView: View {
                         startPoint: .top, endPoint: .bottom
                     )
                 }
-                .scaleEffect(x: model.mirrored ? -1 : 1)
+                .scaleEffect(
+                    x: model.mirrored ? model.mirrorAxis.scaleX : 1,
+                    y: model.mirrored ? model.mirrorAxis.scaleY : 1
+                )
                 .onChange(of: currentLineID) { _, next in
                     withAnimation(reduceMotion ? nil : .easeOut(duration: 0.32)) {
-                        scroll.scrollTo(next, anchor: .center)
+                        scroll.scrollTo(next, anchor: model.readingPosition.anchor)
                     }
                 }
             }
@@ -212,7 +218,7 @@ struct PromptOverlayView: View {
             var piece = AttributedString(offset == 0 ? word : " " + word)
             piece.foregroundColor = index == model.currentWord
                 ? model.fontColor.highlightColor
-                : .white.opacity(active ? 0.88 : 0.52)
+                : .white.opacity(active ? 0.88 : model.cueBrightness.unreadOpacity)
             styled += piece
         }
         return Text(styled)
