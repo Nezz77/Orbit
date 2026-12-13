@@ -63,6 +63,46 @@ enum OrbitAppearance: String, CaseIterable, Identifiable {
     }
 }
 
+enum NotchShapeStyle: String, CaseIterable, Identifiable {
+    case auto = "Auto"
+    case notch = "Notch"
+    case pill = "Dynamic Island Pill"
+
+    var id: Self { self }
+
+    func isPill(hasCutout: Bool) -> Bool {
+        switch self {
+        case .auto: !hasCutout
+        case .notch: false
+        case .pill: true
+        }
+    }
+}
+
+enum NotchTab: String, CaseIterable, Identifiable {
+    case home = "Home"
+    case shelf = "Shelf"
+    case timer = "Timer"
+    case clipboard = "Clipboard"
+    case notes = "Notes"
+    case stats = "Stats"
+    case colorPicker = "Color"
+
+    var id: Self { self }
+
+    var icon: String {
+        switch self {
+        case .home: "house"
+        case .shelf: "tray.full"
+        case .timer: "timer"
+        case .clipboard: "clipboard"
+        case .notes: "note.text"
+        case .stats: "chart.xyaxis.line"
+        case .colorPicker: "eyedropper"
+        }
+    }
+}
+
 @MainActor @Observable
 final class WorkspaceModel {
     @ObservationIgnored private let defaults = UserDefaults.standard
@@ -140,6 +180,60 @@ final class WorkspaceModel {
         }
     }
 
+    var notchTab: NotchTab = .home
+
+    var notchShapeStyle: NotchShapeStyle {
+        didSet { defaults.set(notchShapeStyle.rawValue, forKey: "notch.shapeStyle") }
+    }
+    var notchUseLiquidGlass: Bool {
+        didSet { defaults.set(notchUseLiquidGlass, forKey: "notch.liquidGlass") }
+    }
+    var notchMinimalistic: Bool {
+        didSet {
+            defaults.set(notchMinimalistic, forKey: "notch.minimalistic")
+            applyNotchInteraction()
+        }
+    }
+    var notchWidth: Double {
+        didSet {
+            defaults.set(notchWidth, forKey: "notch.width")
+            applyNotchInteraction()
+        }
+    }
+    var notchHeight: Double {
+        didSet {
+            defaults.set(notchHeight, forKey: "notch.height")
+            applyNotchInteraction()
+        }
+    }
+    var notchTopRadius: Double {
+        didSet { defaults.set(notchTopRadius, forKey: "notch.topRadius") }
+    }
+    var notchBottomRadius: Double {
+        didSet { defaults.set(notchBottomRadius, forKey: "notch.bottomRadius") }
+    }
+    var notchHaptics: Bool {
+        didSet { defaults.set(notchHaptics, forKey: "notch.haptics") }
+    }
+    var notchEnableShelf: Bool {
+        didSet { defaults.set(notchEnableShelf, forKey: "notch.tab.shelf") }
+    }
+    var notchEnableTimerTab: Bool {
+        didSet { defaults.set(notchEnableTimerTab, forKey: "notch.tab.timer") }
+    }
+    var notchEnableClipboardTab: Bool {
+        didSet { defaults.set(notchEnableClipboardTab, forKey: "notch.tab.clipboard") }
+    }
+    var notchEnableNotes: Bool {
+        didSet { defaults.set(notchEnableNotes, forKey: "notch.tab.notes") }
+    }
+    var notchEnableStats: Bool {
+        didSet { defaults.set(notchEnableStats, forKey: "notch.tab.stats") }
+    }
+    var notchEnableColorPicker: Bool {
+        didSet { defaults.set(notchEnableColorPicker, forKey: "notch.tab.colorPicker") }
+    }
+
     init() {
         appearance = OrbitAppearance(rawValue: UserDefaults.standard.string(forKey: "workspace.appearance") ?? "") ?? .system
         notchEnabled = UserDefaults.standard.bool(forKey: "notch.enabled")
@@ -152,6 +246,20 @@ final class WorkspaceModel {
         notchShowMedia = UserDefaults.standard.object(forKey: "notch.showMedia") as? Bool ?? true
         launchAtLogin = UserDefaults.standard.bool(forKey: "workspace.launchAtLogin")
         hideDockIcon = UserDefaults.standard.bool(forKey: "workspace.hideDockIcon")
+        notchShapeStyle = NotchShapeStyle(rawValue: UserDefaults.standard.string(forKey: "notch.shapeStyle") ?? "") ?? .auto
+        notchUseLiquidGlass = UserDefaults.standard.object(forKey: "notch.liquidGlass") as? Bool ?? true
+        notchMinimalistic = UserDefaults.standard.bool(forKey: "notch.minimalistic")
+        notchWidth = min(800, max(460, UserDefaults.standard.object(forKey: "notch.width") as? Double ?? 640))
+        notchHeight = min(280, max(160, UserDefaults.standard.object(forKey: "notch.height") as? Double ?? 200))
+        notchTopRadius = min(36, max(4, UserDefaults.standard.object(forKey: "notch.topRadius") as? Double ?? 19))
+        notchBottomRadius = min(40, max(8, UserDefaults.standard.object(forKey: "notch.bottomRadius") as? Double ?? 24))
+        notchHaptics = UserDefaults.standard.object(forKey: "notch.haptics") as? Bool ?? true
+        notchEnableShelf = UserDefaults.standard.object(forKey: "notch.tab.shelf") as? Bool ?? true
+        notchEnableTimerTab = UserDefaults.standard.object(forKey: "notch.tab.timer") as? Bool ?? true
+        notchEnableClipboardTab = UserDefaults.standard.object(forKey: "notch.tab.clipboard") as? Bool ?? true
+        notchEnableNotes = UserDefaults.standard.object(forKey: "notch.tab.notes") as? Bool ?? true
+        notchEnableStats = UserDefaults.standard.object(forKey: "notch.tab.stats") as? Bool ?? true
+        notchEnableColorPicker = UserDefaults.standard.object(forKey: "notch.tab.colorPicker") as? Bool ?? true
     }
 
     func attach(openWorkspace: @escaping () -> Void) {
@@ -197,7 +305,13 @@ final class WorkspaceModel {
     }
 
     private func applyNotchInteraction() {
-        notchPanel.configure(opensOnHover: notchOpensOnHover, hoverDelay: notchHoverDelay)
+        notchPanel.configure(
+            opensOnHover: notchOpensOnHover,
+            hoverDelay: notchHoverDelay,
+            expandedWidth: notchWidth,
+            expandedHeight: notchHeight,
+            minimalistic: notchMinimalistic
+        )
     }
 
     private func applyAppearance() {

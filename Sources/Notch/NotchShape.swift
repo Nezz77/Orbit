@@ -32,8 +32,15 @@ struct NotchShape: Shape {
         self.bottomCornerRadius = bottomCornerRadius
     }
 
-    init(expanded: Bool) {
-        self.init(topCornerRadius: expanded ? 18 : 6, bottomCornerRadius: expanded ? 24 : 14)
+    init(expanded: Bool, minimalistic: Bool = false, topRadius: CGFloat? = nil, bottomRadius: CGFloat? = nil) {
+        if minimalistic && expanded {
+            self.init(topCornerRadius: topRadius ?? 35, bottomCornerRadius: bottomRadius ?? 35)
+        } else {
+            self.init(
+                topCornerRadius: topRadius ?? (expanded ? 19 : 6),
+                bottomCornerRadius: bottomRadius ?? (expanded ? 24 : 14)
+            )
+        }
     }
 
     var animatableData: AnimatablePair<CGFloat, CGFloat> {
@@ -73,5 +80,19 @@ struct NotchShape: Shape {
         )
         path.closeSubpath()
         return path
+    }
+}
+
+struct DynamicIslandPillShape: Shape {
+    var cornerRadius: CGFloat
+
+    var animatableData: CGFloat {
+        get { cornerRadius }
+        set { cornerRadius = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let resolvedRadius = min(cornerRadius, min(rect.width, rect.height) / 2)
+        return Path(roundedRect: rect, cornerRadius: resolvedRadius, style: .continuous)
     }
 }
