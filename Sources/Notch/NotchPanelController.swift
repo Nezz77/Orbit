@@ -33,12 +33,27 @@ final class NotchPanelController {
     private var isHovering = false
     private var opensOnHover = true
     private var hoverDelay = 0.12
+    private var expandedWidth: CGFloat = 640
+    private var expandedHeight: CGFloat = 200
+    private var minimalistic = false
 
-    func configure(opensOnHover: Bool, hoverDelay: Double) {
-        guard self.opensOnHover != opensOnHover || self.hoverDelay != hoverDelay else { return }
+    func configure(
+        opensOnHover: Bool,
+        hoverDelay: Double,
+        expandedWidth: Double,
+        expandedHeight: Double,
+        minimalistic: Bool
+    ) {
+        let sizeChanged = self.expandedWidth != expandedWidth || self.expandedHeight != expandedHeight || self.minimalistic != minimalistic
+        let interactionChanged = self.opensOnHover != opensOnHover || self.hoverDelay != hoverDelay
+        guard sizeChanged || interactionChanged else { return }
         self.opensOnHover = opensOnHover
         self.hoverDelay = hoverDelay
+        self.expandedWidth = expandedWidth
+        self.expandedHeight = expandedHeight
+        self.minimalistic = minimalistic
         cancelHover()
+        if sizeChanged && isEnabled { position() }
         updatePointer()
     }
 
@@ -92,7 +107,10 @@ final class NotchPanelController {
         let geometry = NotchGeometry(
             displayFrame: screen.frame, safeTop: screen.safeAreaInsets.top,
             leftAreaWidth: screen.auxiliaryTopLeftArea?.width,
-            rightAreaWidth: screen.auxiliaryTopRightArea?.width
+            rightAreaWidth: screen.auxiliaryTopRightArea?.width,
+            expandedWidth: expandedWidth,
+            expandedHeight: expandedHeight,
+            minimalistic: minimalistic
         )
 
         if let panel, let presentation {

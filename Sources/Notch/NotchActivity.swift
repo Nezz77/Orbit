@@ -7,14 +7,26 @@ struct ClipboardClip: Identifiable {
     let text: String
 }
 
+struct ShelfItem: Identifiable, Equatable {
+    let id = UUID()
+    let url: URL
+    var name: String { url.lastPathComponent }
+}
+
 @MainActor @Observable
 final class NotchActivity {
     private(set) var batteryLevel: Int?
     private(set) var onPower = false
     private(set) var availableStorage: Int64?
     private(set) var cpuUsage: Double?
+    private(set) var memoryUsage: Double?
     private(set) var remainingSeconds = 0
     private(set) var clips: [ClipboardClip] = []
+    private(set) var shelfItems: [ShelfItem] = []
+    var pickedColorHex: String?
+    var quickNote: String = UserDefaults.standard.string(forKey: "notch.quickNote") ?? "" {
+        didSet { UserDefaults.standard.set(quickNote, forKey: "notch.quickNote") }
+    }
     var capturesClipboard = false {
         didSet {
             pasteboardChange = NSPasteboard.general.changeCount
@@ -50,6 +62,7 @@ final class NotchActivity {
     }
     var storageText: String { availableStorage.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "Unavailable" }
     var cpuText: String { cpuUsage.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? "—" }
+    var memoryText: String { memoryUsage.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? "—" }
     var timerText: String {
         String(format: "%02d:%02d", remainingSeconds / 60, remainingSeconds % 60)
     }
@@ -93,6 +106,33 @@ final class NotchActivity {
         clips.removeAll()
     }
 
+    func addShelfURL(_ url: URL) {
+        guard !shelfItems.contains(where: { $0.url == url }) else { return }
+        shelfItems.insert(ShelfItem(url: url), at: 0)
+    }
+
+    func removeShelfItem(_ item: ShelfItem) {
+        shelfItems.removeAll { $0.id == item.id }
+    }
+
+    func clearShelf() {
+        shelfItems.removeAll()
+    }
+
+    func pickScreenColor() {
+        NSColorSampler().show { [weak self] selected in
+            guard let self, let srgb = selected?.usingColorSpace(.sRGB) else { return }
+            let r = Int((srgb.redComponent * 255).rounded())
+            let g = Int((srgb.greenComponent * 255).rounded())
+            let b = Int((srgb.blueComponent * 255).rounded())
+            let hex = String(format: "#%02X%02X%02X", r, g, b)
+            self.pickedColorHex = hex
+            let board = NSPasteboard.general
+            board.clearContents()
+            board.setString(hex, forType: .string)
+        }
+    }
+
     private func tick() {
         let now = Date()
         if let timerEnd {
@@ -114,6 +154,22 @@ final class NotchActivity {
         availableStorage = values?.volumeAvailableCapacity.map(Int64.init)
         sampleBattery()
         sampleCPU()
+        sampleMemory()
+    }
+
+    private func sampleMemory() {
+        var stats = vm_statistics64()
+        var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64_data_t>.stride / MemoryLayout<integer_t>.stride)
+        let result = withUnsafeMutablePointer(to: &stats) { pointer in
+            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                host_statistics64(mach_host_self(), HOST_VM_INFO64, $0, &count)
+            }
+        }
+        guard result == KERN_SUCCESS else { return }
+        let pageSize = Double(vm_kernel_page_size)
+        let used = Double(stats.active_count + stats.wire_count + stats.compressor_page_count) * pageSize
+        let total = Double(ProcessInfo.processInfo.physicalMemory)
+        if total > 0 { memoryUsage = min(1, max(0, used / total)) }
     }
 
     private func sampleBattery() {
