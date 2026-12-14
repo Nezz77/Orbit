@@ -170,7 +170,7 @@ private func chooseDownloadFolder(startingAt folder: URL, onSelection: @escaping
     }
 }
 
-private enum DownloadFilter: String, CaseIterable, Identifiable {
+enum DownloadFilter: String, CaseIterable, Identifiable {
     case all = "All"
     case active = "Active"
     case completed = "Completed"

@@ -6,11 +6,11 @@ struct WorkspaceShell: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        HStack(spacing: 0) {
-            sidebar
-                .frame(width: 204)
-                .padding(.vertical, 10)
-                .padding(.leading, 10)
+        VStack(spacing: 0) {
+            topNavigationBar
+                .padding(.top, 12)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 6)
 
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -25,58 +25,75 @@ struct WorkspaceShell: View {
         }
     }
 
-    private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 10) {
-                OrbitMark(size: 34)
-                Text("Orbit")
-                    .font(.system(size: 22, weight: .semibold))
-                    .tracking(-0.6)
-            }
-            .accessibilityAddTraits(.isHeader)
-            .padding(.horizontal, 10)
-            .padding(.top, 16)
-            .padding(.bottom, 21)
-
-            ForEach(WorkspacePage.primary) { page in
-                SidebarItem(page: page, selected: workspace.selected == page) {
-                    workspace.selected = page
-                }
-            }
-
-            Spacer(minLength: 20)
-
-            Button {
-                workspace.notchEnabled.toggle()
-            } label: {
+    private var topNavigationBar: some View {
+        GlassEffectContainer(spacing: 12) {
+            HStack(spacing: 12) {
                 HStack(spacing: 8) {
-                    Circle()
-                        .fill(workspace.notchEnabled ? Color.orbitMint : .secondary.opacity(0.52))
-                        .frame(width: 7, height: 7)
-                    Text(workspace.notchEnabled ? "Notch on" : "Notch off")
-                        .font(.system(size: 11, weight: .medium))
-                    Spacer()
-                    Image(systemName: "power")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.secondary)
+                    OrbitMark(size: 26)
+                    Text("Orbit")
+                        .font(.system(size: 16, weight: .semibold))
+                        .tracking(-0.4)
                 }
-                .padding(.horizontal, 11)
-                .frame(height: 34)
-                .contentShape(.capsule)
-            }
-            .buttonStyle(.glass)
-            .accessibilityLabel(workspace.notchEnabled ? "Hide notch panel" : "Show notch panel")
-            .padding(.horizontal, 5)
-            .padding(.bottom, 9)
+                .padding(.leading, 4)
 
-            SidebarItem(page: .settings, selected: workspace.selected == .settings) {
-                workspace.selected = .settings
+                Divider()
+                    .frame(height: 18)
+                    .opacity(0.35)
+
+                HStack(spacing: 4) {
+                    ForEach(WorkspacePage.primary) { page in
+                        TopNavItem(
+                            title: page == .overview ? "Home" : page.title,
+                            icon: page == .overview ? "house.fill" : page.icon,
+                            selected: workspace.selected == page
+                        ) {
+                            workspace.selected = page
+                        }
+                    }
+                }
+
+                Divider()
+                    .frame(height: 18)
+                    .opacity(0.35)
+
+                HStack(spacing: 8) {
+                    Button {
+                        workspace.notchEnabled.toggle()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(workspace.notchEnabled ? Color.orbitMint : .secondary.opacity(0.5))
+                                .frame(width: 7, height: 7)
+                            Image(systemName: workspace.activity.batterySymbol)
+                                .foregroundStyle(Color.orbitMint)
+                            Text(workspace.activity.batteryText)
+                                .font(.system(size: 11, weight: .semibold))
+                                .monospacedDigit()
+                        }
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                    }
+                    .buttonStyle(.glass)
+                    .accessibilityLabel(workspace.notchEnabled ? "Hide notch panel" : "Show notch panel")
+                    .help(workspace.notchEnabled ? "Notch On (Click to hide)" : "Notch Off (Click to show)")
+
+                    Button {
+                        workspace.selected = .settings
+                    } label: {
+                        Image(systemName: "slider.horizontal.3")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(workspace.selected == .settings ? Color.orbitAccent : .primary)
+                            .padding(6)
+                    }
+                    .buttonStyle(.glass)
+                    .accessibilityLabel("Settings")
+                }
             }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .glassEffect(.regular, in: .capsule)
         }
-        .padding(.horizontal, 13)
-        .padding(.bottom, 14)
-        .frame(maxHeight: .infinity)
-        .glassEffect(.regular, in: .rect(cornerRadius: 18))
+        .frame(maxWidth: .infinity, alignment: .center)
     }
 
     @ViewBuilder
@@ -93,38 +110,32 @@ struct WorkspaceShell: View {
     }
 }
 
-private struct SidebarItem: View {
-    let page: WorkspacePage
+private struct TopNavItem: View {
+    let title: String
+    let icon: String
     let selected: Bool
     let action: () -> Void
     @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 11) {
-                Image(systemName: page.icon)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(selected ? Color.orbitAccent : page.color)
-                    .frame(width: 20)
-                Text(page.title)
-                    .font(.system(size: 13, weight: selected ? .semibold : .medium))
-                Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: 12, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 12, weight: selected ? .semibold : .medium))
             }
+            .foregroundStyle(selected ? .white : .primary.opacity(0.82))
             .padding(.horizontal, 11)
-            .frame(height: 39)
+            .padding(.vertical, 6)
             .background {
-                if selected || hovering {
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(selected ? Color.orbitAccent.opacity(0.13) : .primary.opacity(0.045))
-                }
-            }
-            .overlay {
                 if selected {
-                    RoundedRectangle(cornerRadius: 12)
-                        .strokeBorder(Color.orbitAccent.opacity(0.19), lineWidth: 1)
+                    Capsule().fill(Color.orbitBlue.opacity(0.85))
+                } else if hovering {
+                    Capsule().fill(.primary.opacity(0.08))
                 }
             }
-            .contentShape(RoundedRectangle(cornerRadius: 12))
+            .contentShape(.capsule)
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
