@@ -24,12 +24,34 @@ struct OrbitBackdrop: View {
     var body: some View {
         let dark = scheme == .dark
         ZStack {
-            (dark ? Color(red: 0.063, green: 0.072, blue: 0.110) : Color(red: 0.952, green: 0.955, blue: 0.982))
+            (dark
+             ? LinearGradient(
+                colors: [
+                    Color(red: 0.08, green: 0.10, blue: 0.22),
+                    Color(red: 0.12, green: 0.11, blue: 0.27),
+                    Color(red: 0.07, green: 0.11, blue: 0.23)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+             )
+             : LinearGradient(
+                colors: [
+                    Color(red: 0.90, green: 0.92, blue: 0.98),
+                    Color(red: 0.94, green: 0.93, blue: 0.99),
+                    Color(red: 0.89, green: 0.94, blue: 0.98)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+             ))
 
-            RadialGradient(colors: [.orbitAccent.opacity(dark ? 0.16 : 0.11), .clear],
-                           center: .topTrailing, startRadius: 0, endRadius: 550)
-            RadialGradient(colors: [.orbitCyan.opacity(dark ? 0.07 : 0.05), .clear],
-                           center: .bottomTrailing, startRadius: 0, endRadius: 530)
+            RadialGradient(colors: [Color.orbitAccent.opacity(dark ? 0.34 : 0.18), .clear],
+                           center: .topTrailing, startRadius: 0, endRadius: 620)
+            RadialGradient(colors: [Color.orbitBlue.opacity(dark ? 0.26 : 0.15), .clear],
+                           center: .topLeading, startRadius: 0, endRadius: 560)
+            RadialGradient(colors: [Color.orbitCyan.opacity(dark ? 0.18 : 0.10), .clear],
+                           center: .bottomLeading, startRadius: 0, endRadius: 540)
+            RadialGradient(colors: [Color.orbitAmber.opacity(dark ? 0.10 : 0.06), .clear],
+                           center: .bottomTrailing, startRadius: 0, endRadius: 480)
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
