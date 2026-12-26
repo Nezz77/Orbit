@@ -1,28 +1,217 @@
-# Orbit
+<div align="center">
+  <img src="docs/orbit-appearances.png" width="492" alt="Orbit in default, dark, clear and tinted macOS appearances">
+  <h1>Orbit</h1>
+  <p>Six tools for macOS, one workspace and a menu bar you can reach while you work.</p>
+  <p><a href="https://github.com/Nezz77/Orbit/releases/latest">Download the latest DMG</a> · <a href="#build-from-source">Build from source</a> · <a href="#troubleshooting">Troubleshooting</a></p>
+</div>
 
-Orbit brings a teleprompter, notch panel, trackpad controls, cleanup preview, download queue, and Drift live wallpapers into one native macOS app with Liquid Glass.
+Orbit puts a script near your camera, turns trackpad edges into sliders, and keeps timers and quick controls at the top of your display. It also helps you review storage, queue downloads and play silent wallpapers across your displays.
 
-## Build
+**Requires macOS 26 or later.** This guide covers `main`. The [v1.0.1 installer](https://github.com/Nezz77/Orbit/releases/tag/v1.0.1) predates the layered icon and video page downloader. For those features, build from source or use a later release that includes them.
 
-Orbit targets macOS 26 and later. Open `Orbit.xcodeproj` in Xcode, select the **Orbit** scheme and **My Mac**, then choose **Product > Run**. To regenerate the project after editing `project.yml`, run `xcodegen generate`.
+## Install and open
 
-## Tools
+1. Download the Orbit DMG from [Releases](https://github.com/Nezz77/Orbit/releases).
+2. Open the disk image, drag **Orbit.app** to **Applications**, then eject the image.
+3. Launch Orbit from Applications. The current release workflow uses ad hoc signing without Apple notarization. macOS may block the download. If you prefer to inspect and compile the code yourself, follow [Build from source](#build-from-source).
+4. Open **Settings** with **⌘,** to choose System, Light or Dark appearance, enable launch at login, or hide the Dock icon. The notch and trackpad controls can each be enabled independently.
 
-- **Teleprompter** imports plain text and supports timed scrolling, on-device speech following, and voice-activated scrolling. The two voice modes use microphone access, and speech following uses Speech Recognition.
-- **Notch** shows system status, media controls, and a timer. Clipboard history is opt-in and stays in memory while Orbit runs.
-- **Trackpad** maps edge gestures to brightness and volume. Media key controls use macOS Accessibility access.
-- **Cleanup** previews eligible caches and logs and moves selected items to Trash after confirmation.
-- **Downloads** queues direct HTTP and HTTPS links, keeps transfer history, and resumes a partial transfer when the server supports it.
-- **Drift** (⌘7) previews and loops silent video behind the icons on all connected displays. Open a sample from Home or drop a local file into Drift. Select Desktop, Lock Screen, or Both, choose Fill, Fit, or Stretch, then click Set Wallpaper.
+Close the main window to keep background tools running. Use the Orbit menu bar icon to reopen the workspace, show or hide the notch, control Drift or an active teleprompter, check active downloads, or quit Orbit.
 
-## Drift setup
+## Workspace shortcuts
 
-Desktop playback continues when the window closes. Pause it or restore the system desktop from the Orbit menu bar. Quit Orbit to stop playback until the next launch. Use Orbit Settings for launch at login.
+Use the navigation bar or the **Workspace** menu while Orbit is active.
 
-Choosing Lock Screen or Both installs the bundled OrbitDrift.saver in your account. In System Settings → Wallpaper → Screen Saver → Custom, choose Orbit Drift under Other. This controls the screen saver only. macOS manages authentication and the startup login screen. To reset it, select a different saver in System Settings before clearing the assignment in Drift.
+| Shortcut | Page | Start here |
+| --- | --- | --- |
+| ⌘1 | Home / Overview | Check system status, open a tool or use its quick controls |
+| ⌘2 | [Teleprompter](#teleprompter) | Import a script and choose a reading mode |
+| ⌘3 | [Notch](#notch) | Configure the top panel and its tabs |
+| ⌘4 | [Trackpad](#trackpad) | Choose an activation key and adjust the edges |
+| ⌘5 | [Cleanup](#cleanup) | Scan storage and preview a selection |
+| ⌘6 | [Downloads](#downloads) | Queue files and public videos |
+| ⌘7 | [Drift](#drift) | Preview a wallpaper and choose where to play it |
+| ⌘, | Settings | Change appearance, startup and Dock behavior, or open acknowledgments |
 
-Orbit keeps its own library in `~/Library/Application Support/Orbit/Drift`. Standalone Drift imports and assignments are separate. Import compatible MOV, MP4, M4V, or animated GIF, PNG and WebP files with ⌘O. Additional video formats such as MKV and WebM use an optional local Homebrew FFmpeg.
+## Teleprompter
 
-To test, build the Debug scheme with `xcodebuild -project Orbit.xcodeproj -scheme Orbit -configuration Debug -derivedDataPath DerivedData build`, then run `Scripts/test-drift.sh` in a graphical session with FFmpeg installed. The tests use a temporary library and display brief test desktop windows.
+Type or paste a script, or choose **Import Text…** for a plain-text file. Orbit saves the current draft locally. Choose **Notch**, **Floating** or **Full Screen** placement, then choose a mode and press **Start**.
 
-Notices for Atoll, Mac Cleaner, Prism, SlideSense, and Textream are included in `Resources/Licenses`.
+| Mode | Behavior | Access |
+| --- | --- | --- |
+| Auto-scroll | Moves at the selected words per minute | No microphone needed |
+| Follow Speech | Matches spoken words to the script and highlights your position | Microphone and on-device Speech Recognition |
+| Voice Activated | Scrolls during speech and pauses during silence | Microphone |
+
+For Follow Speech, choose the system language, US or UK English, French, German, Japanese or Spanish. Availability depends on the on-device recognizer for the selected language.
+
+Adjust typeface, size, highlight color, alignment, reading position, unread text brightness, overlay size and opacity. For a mirror rig, flip the script horizontally, vertically or both. In the active overlay, **Space** pauses or resumes, the arrow buttons jump eight words in either direction, and **Esc** stops playback.
+
+## Notch
+
+Turn on **Show notch**. Select **On hover** and adjust the delay, or choose **On click**. Auto shape follows the display cutout and uses a pill on displays without one. You can also force Notch or Dynamic Island Pill, adjust dimensions and corner radii, and toggle Liquid Glass, minimal mode and haptics.
+
+| Tab | What you can do |
+| --- | --- |
+| Home | Choose whether to show battery, timer, active downloads, CPU and media controls. Use previous, play/pause and next for media. |
+| Shelf | Drop files onto the notch to keep references handy during this session. Removing a reference leaves the original in place. |
+| Timer | Set a countdown, stop it early or enable a completion chime. |
+| Clipboard | Enable **Remember copied text**, choose a history limit, copy an entry again or clear history. Turning capture off clears the list. |
+| Notes | Keep a quick note that persists between launches. |
+| Stats | Check battery, CPU and memory readings. |
+| Color Picker | Pick a screen color and copy its hexadecimal value. |
+
+Use **Notch Tabs** to hide tools you seldom use. Clipboard capture starts off and stays in memory for the current session. Orbit skips entries marked concealed, transient or automatically generated. Other copied text can still contain sensitive information.
+
+## Trackpad
+
+1. Enable **Edge gestures** on Trackpad or Home.
+2. Choose **Option** (default), **Fn**, **Control** or **None** as the activation key.
+3. Hold the selected key and slide one finger vertically along the left edge for brightness or the right edge for volume. With **None**, slide without a key. **Swap Sides** reverses the assignments.
+
+Adjust the edge width and sensitivity, limit activation to the bottom quarter, reverse vertical motion, freeze the pointer during slides or enable quarter steps. For fine control, hold **Shift + Option** while satisfying your chosen activation key. The on-screen level indicator and haptic strength are configurable.
+
+Optional gestures include a top-right double tap to mute and a bottom media strip. Reverse the strip direction or enable a bottom-edge tap for play/pause. Media keys require Accessibility access. Hardware support varies by trackpad and display.
+
+## Cleanup
+
+**Review backups and archives carefully.** An iOS backup or Xcode archive can contain the only copy of something you need.
+
+1. Choose **Scan Storage**. Orbit checks your account’s app caches, user logs, Xcode DerivedData, Archives and iOS DeviceSupport, local iOS backups, and Homebrew, npm, CocoaPods, Yarn and pip caches.
+2. Filter by category, reveal unfamiliar items in Finder and select individual rows or **Select Visible**. Selection carries across filters. Check the total count and size, or **Clear Selection** and start again.
+3. Enable **Dry run** and use **Preview Cleanup…** to check the proposed count and size without moving anything.
+4. For the actual cleanup, turn off Dry run and choose **Move to Trash…**. Hold to confirm or press **⌘Return** in the confirmation sheet. Release early or press **Esc** to cancel.
+
+Orbit skips incomplete measurements and rechecks item identity before moving files. Review any reported failures. Moved items remain in Trash until you empty it.
+
+## Downloads
+
+Choose a destination folder, paste one HTTP or HTTPS URL per line and select **Add to Queue**. Direct file downloads work without extra software. The initial destination is your Downloads folder.
+
+### Public video links
+
+Install the video tools once on each Mac using [Homebrew](https://brew.sh/).
+
+```sh
+brew install yt-dlp ffmpeg deno
+```
+
+Orbit looks in `/opt/homebrew/bin` and `/usr/local/bin`. Choose **Check again** after installation. [yt-dlp](https://github.com/yt-dlp/yt-dlp) finds available streams, FFmpeg combines separate video and audio tracks, and Deno supplies a JavaScript runtime for sites that need it.
+
+- **Auto** recognizes YouTube and Shorts, Instagram posts and Reels, Facebook and fb.watch, Vimeo, TikTok, HLS and DASH manifests. It also checks ordinary HTML responses for embedded video. Explicit HTML files and attachments can still download as files.
+- **Video page** sends a URL directly to the video extractor. Use it for a player embedded in an explicit `.html` page.
+- Orbit selects one video per link and prefers MP4. The final format depends on the available streams. Use only media you have permission to download. Orbit does not import browser logins. Private, restricted, DRM-protected and unsupported videos may be unavailable.
+
+### Queue controls
+
+| Control | Behavior |
+| --- | --- |
+| Concurrent transfers | Run 1–5 transfers at once, initially 3. Eligible fragmented streams can fetch up to four fragments per transfer in parallel. |
+| Auto-start | When off, new entries wait in Paused until resumed. |
+| Sort by type | Places recognized files in Images, Videos, Audio, Archives, Installers or Documents. Other files stay in the destination folder. |
+| Timeout | Choose 15, 30, 60 or 120 seconds for network requests. |
+| Sound on complete | Plays a sound after saving a file. |
+| Prune deleted | Removes completed history entries whose files are missing. |
+
+Search by name or URL and filter by All, Active or Completed. Transfers start oldest first, with the newest rows displayed first. Pause or resume individual items or the whole queue. **Retry Failed** requeues failures. For an unavailable destination, use the folder button on a paused or failed row to change folders and retry.
+
+Orbit preserves partial data when possible. A server may require a restart. Interrupted active items reopen paused. Completed files can be revealed in Finder. **Clear Completed** removes history while keeping saved files. Removing an unfinished row discards its partial data.
+
+## Drift
+
+| Afterglow | Borealis | Ember | Moonrise |
+| --- | --- | --- | --- |
+| ![Afterglow](Resources/Wallpapers/Afterglow.jpg) | ![Borealis](Resources/Wallpapers/Borealis.jpg) | ![Ember](Resources/Wallpapers/Ember.jpg) | ![Moonrise](Resources/Wallpapers/Moonrise.jpg) |
+
+1. Choose a sample or use **Import Wallpaper** (**⌘O**). You can also drop files into Drift. Supported inputs include compatible MOV, MP4 and M4V movies and animated GIF, PNG and WebP images. Extra formats such as MKV and WebM use FFmpeg.
+2. Check the resolution, duration and format. Scrub or expand the preview, press **Space** to pause or play, and use the heart to favorite an item. Filter the library by All, Imported or Favorites.
+3. Choose **Desktop**, **Lock Screen** or **Both**. Select **Fill screen** to crop, **Fit to screen** to preserve the full frame or **Stretch** to fill both dimensions. Click **Set Wallpaper**.
+
+**Desktop** loops silent video behind the icons on all connected displays. Closing the window keeps playback running. Pause, resume or restore the system desktop from the menu bar. Quitting Orbit stops desktop playback.
+
+**Lock Screen** installs the Orbit Drift screen saver for your account. In **System Settings → Wallpaper → Screen Saver**, choose **Custom** and select **Orbit Drift** under **Other**. Playback appears while the screen saver runs. macOS controls the password prompt and startup login screen.
+
+**Reset Wallpaper** restores the selected target and keeps imports and favorites. For a lock screen reset, first switch to another screen saver in System Settings, then confirm the change in Drift. To remove an imported file, use its library context menu. Drift deletes its own copy and leaves the original intact.
+
+## Permissions and local data
+
+Review permissions in **System Settings → Privacy & Security**. Enable Microphone for voice modes, Speech Recognition for Follow Speech and Accessibility for media keys. Auto-scroll and direct file downloads work without these permissions.
+
+| Location | Contents |
+| --- | --- |
+| `~/Library/Application Support/Orbit/Draft.txt` | Current teleprompter script |
+| `~/Library/Application Support/Orbit/Downloads/` | Queue.json with source URLs and paths, resume data, staged files and partial video transfers |
+| Chosen download folder | Completed files |
+| `~/Library/Application Support/Orbit/Drift/` | Library.json, media copies, thumbnails, favorites and assignments, separate from standalone Drift |
+| `~/Library/Screen Savers/OrbitDrift.saver` | Per-user screen saver installed for Lock Screen or Both |
+| Orbit preferences | Interface and tool settings, including the quick note |
+
+Treat the script, quick note and download history as private. URLs can include temporary access tokens. Remove sensitive queue entries before sharing diagnostic files.
+
+## Troubleshooting
+
+| Symptom | Try this |
+| --- | --- |
+| Orbit is running but its window is missing | Select **Open Orbit** in the menu bar. Check **Hide Dock icon** in Settings. |
+| Follow Speech will not start | Check both voice permissions and try a supported on-device language. Auto-scroll works without speech recognition. |
+| Edge slides do nothing | Check the activation key, bottom-quarter setting and edge width. Use **Try Again** if trackpad monitoring failed. |
+| Media buttons do nothing | Use **Allow Accessibility** in Orbit and check the app’s entry in macOS Accessibility settings. |
+| A site changes or the video extractor fails | Run `brew upgrade yt-dlp`, retry the public video URL and check the row’s error. Try Video page for embedded players. |
+| A download stalls or fails to save | Increase the timeout, lower concurrency or select an accessible destination on the affected row. |
+| Drift shows the system lock screen | Check that Orbit Drift is the selected screen saver and that the saver has started. |
+
+## Build from source
+
+Use a Mac with Xcode and the macOS 26 SDK or newer. The SwiftUI/AppKit project includes a shared Orbit scheme and an embedded screen saver target. No external Swift packages are required.
+
+```sh
+git clone https://github.com/Nezz77/Orbit.git
+cd Orbit
+xcodebuild -project Orbit.xcodeproj -scheme Orbit -configuration Release \
+  -destination 'generic/platform=macOS' -derivedDataPath DerivedData build
+open DerivedData/Build/Products/Release/Orbit.app
+```
+
+In Xcode, open `Orbit.xcodeproj`, select **Orbit → My Mac** and choose **Product → Run**. The project is checked in. If you change [project.yml](project.yml) or add source files, regenerate it with `xcodegen generate` after installing XcodeGen via Homebrew.
+
+### Source map
+
+| Path | Responsibility |
+| --- | --- |
+| [Workspace](Sources/Workspace) | App lifecycle, Home, navigation, settings, shared styles and motion |
+| [Teleprompter](Sources/Teleprompter) and [Notch](Sources/Notch) | Reading overlay, speech handling, top panel and quick tools |
+| [Gestures](Sources/Gestures) and [Vendor](Sources/Vendor) | Trackpad monitoring, level controls, speech alignment and voice detection |
+| [Cleanup](Sources/Cleanup) and [Downloads](Sources/Downloads) | Storage scan, Trash operations, queue and media extraction |
+| [Drift](Sources/Drift) and [ScreenSaver](ScreenSaver) | Library, imports, playback and screen saver bundle |
+| [Orbit.icon](Resources/Orbit.icon) and [asset catalog](Resources/Assets.xcassets) | Layered app icon and shared vector mark |
+
+### Tests
+
+Run these from the repository root. The download test uses Python 3, the video tools above and a temporary localhost server with the bundled Moonrise clip. It checks queue limits, duplicate handling, pause/resume, file contents, unsupported pages and HLS assembly. It does not contact social platforms.
+
+```sh
+Scripts/test-downloads.sh
+```
+
+The Drift suite needs FFmpeg, a graphical session and a Debug build. It uses a temporary library and briefly displays test windows.
+
+```sh
+xcodebuild -project Orbit.xcodeproj -scheme Orbit -configuration Debug \
+  -derivedDataPath DerivedData build
+Scripts/test-drift.sh
+```
+
+### Publishing a release
+
+The [release workflow](.github/workflows/release.yml) runs on pushes of tags matching `v*`. A push to `main` alone leaves the current release unchanged. From the intended release commit, use an unused version tag. For example, these commands would publish v1.0.2.
+
+```sh
+git tag -a v1.0.2 -m "Orbit v1.0.2"
+git push origin refs/tags/v1.0.2
+```
+
+GitHub Actions builds the Release scheme on macOS, checks the app and embedded saver signatures, packages a drag-to-Applications DMG using create-dmg, verifies the image and publishes it with generated release notes. Check [Actions](https://github.com/Nezz77/Orbit/actions) and confirm the matching DMG appears under [Releases](https://github.com/Nezz77/Orbit/releases).
+
+## Acknowledgments
+
+[Bundled notices](Resources/Licenses) cover Atoll, Mac Cleaner, Prism, SlideSense and Textream. You can also open them from **Settings → About Orbit**.
