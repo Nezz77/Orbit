@@ -22,25 +22,24 @@ struct DriftMark: Shape {
 
 struct SoftButton: ButtonStyle {
     var primary = false
-    var radius: CGFloat = 10
     @Environment(\.isEnabled) var enabled
     @State private var hovered = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(primary ? Color(red: 0.12, green: 0.084, blue: 0.207) : Color.white)
             .background {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                Capsule()
                     .fill(primary ? Color.lavender : Color.raised)
                     .overlay {
-                        RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        Capsule()
                             .fill(Color.white.opacity(hovered ? 0.11 : 0))
                     }
                     .overlay {
-                        RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Color.line)
+                        Capsule().strokeBorder(Color.line)
                     }
             }
             .opacity(!enabled ? 0.45 : configuration.isPressed ? 0.68 : 1)
-            .contentShape(RoundedRectangle(cornerRadius: radius))
+            .contentShape(Capsule())
             .onHover { hovered = $0 }
     }
 }

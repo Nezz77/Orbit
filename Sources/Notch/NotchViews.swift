@@ -739,6 +739,7 @@ private struct TimerControls: View {
                     Image(systemName: "stop.fill")
                 }
                 .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
                 .accessibilityLabel("Stop timer")
             }
         } else {
@@ -784,6 +785,7 @@ private struct MediaButtons: View {
             Image(systemName: icon)
         }
         .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
         .accessibilityLabel(label)
         .help(label)
     }

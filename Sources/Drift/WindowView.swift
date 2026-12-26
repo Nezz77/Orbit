@@ -84,7 +84,7 @@ struct DriftWindowView: View {
                     .font(.system(size: 13, weight: .medium))
                     .padding(.horizontal, 15).frame(height: 35)
             }
-            .buttonStyle(SoftButton(radius: 18))
+            .buttonStyle(SoftButton())
             .disabled(!model.canReset)
             .help(model.canReset ? "Restore your macOS wallpaper and keep your library" : "Already using the system wallpaper")
             Button { model.openPicker() } label: {
@@ -100,14 +100,14 @@ struct DriftWindowView: View {
                 .font(.system(size: 13, weight: .semibold))
                 .padding(.horizontal, 15).frame(height: 35)
             }
-            .buttonStyle(SoftButton(radius: 18)).disabled(model.progress != nil)
+            .buttonStyle(SoftButton()).disabled(model.progress != nil)
             .modifier(MagneticButton())
             .keyboardShortcut("o", modifiers: .command)
             .help("Import videos and animated images (⌘O)")
             Button { model.sheet = .settings } label: {
                 Image(systemName: "gearshape").font(.system(size: 17, weight: .medium)).frame(width: 35, height: 35)
             }
-            .buttonStyle(SoftButton(radius: 18))
+            .buttonStyle(SoftButton())
             .help("Drift settings")
         }
         .padding(.horizontal, 28)
@@ -238,7 +238,7 @@ private struct Inspector: View {
                     Text("Set Wallpaper").font(.system(size: 15, weight: .semibold))
                 }
                 .frame(maxWidth: .infinity, minHeight: 46)
-            }.buttonStyle(SoftButton(primary: true, radius: 12))
+            }.buttonStyle(SoftButton(primary: true))
         }
         .padding(.vertical, 3)
     }
@@ -299,7 +299,7 @@ private struct Preferences: View {
                 Text(setup ? "Lock Screen setup" : "Settings").font(.title2.bold())
                 Spacer()
                 Button { dismiss() } label: { Image(systemName: "xmark").frame(width: 28, height: 28) }
-                    .buttonStyle(SoftButton(radius: 14)).keyboardShortcut(.cancelAction)
+                    .buttonStyle(SoftButton()).keyboardShortcut(.cancelAction)
             }
             if !setup {
                 Text("Use Orbit Settings to launch at login. Close the window to keep playing on all displays, or pause from the Orbit menu bar.")

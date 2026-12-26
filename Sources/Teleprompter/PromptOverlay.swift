@@ -127,6 +127,7 @@ struct PromptOverlayView: View {
                         Image(systemName: "backward.fill")
                     }
                     .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
                     .accessibilityLabel("Back eight words")
 
                     Button {
@@ -135,6 +136,7 @@ struct PromptOverlayView: View {
                         Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
                     }
                     .buttonStyle(.glassProminent)
+                    .buttonBorderShape(.circle)
                     .accessibilityLabel(model.isPlaying ? "Pause" : "Play")
                     .keyboardShortcut(.space, modifiers: [])
 
@@ -144,11 +146,13 @@ struct PromptOverlayView: View {
                         Image(systemName: "forward.fill")
                     }
                     .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
                     .accessibilityLabel("Forward eight words")
 
                     Spacer()
                     Button("Stop", systemImage: "stop.fill") { model.stop() }
                         .buttonStyle(.glass)
+                        .buttonBorderShape(.capsule)
                         .keyboardShortcut(.escape, modifiers: [])
                 }
             }

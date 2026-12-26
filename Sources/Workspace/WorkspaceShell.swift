@@ -16,6 +16,7 @@ struct WorkspaceShell: View {
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .buttonBorderShape(.capsule)
         .background { OrbitBackdrop() }
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .onAppear {
@@ -64,22 +65,24 @@ struct WorkspaceShell: View {
                                 .font(.system(size: 11, weight: .semibold))
                                 .monospacedDigit()
                         }
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 5)
+                        .padding(.horizontal, 12)
+                        .frame(height: 32)
                     }
-                    .buttonStyle(.glass)
+                    .buttonStyle(NavigationControlStyle())
+                    .accessibilityValue(workspace.activity.batteryText)
                     .accessibilityLabel(workspace.notchEnabled ? "Hide notch panel" : "Show notch panel")
                     .help(workspace.notchEnabled ? "Notch On (Click to hide)" : "Notch Off (Click to show)")
 
                     Button {
                         workspace.selected = .settings
                     } label: {
-                        Image(systemName: "slider.horizontal.3")
-                            .font(.system(size: 12, weight: .semibold))
+                        Image(systemName: "gearshape")
+                            .font(.system(size: 16, weight: .medium))
                             .foregroundStyle(workspace.selected == .settings ? Color.orbitAccent : .primary)
-                            .padding(6)
+                            .frame(width: 32, height: 32)
                     }
-                    .buttonStyle(.glass)
+                    .buttonStyle(NavigationControlStyle())
+                    .help("Settings")
                     .accessibilityLabel("Settings")
                 }
             }
@@ -240,5 +243,23 @@ private struct TabBounds: PreferenceKey {
     static func reduce(value: inout [WorkspacePage: Anchor<CGRect>],
                        nextValue: () -> [WorkspacePage: Anchor<CGRect>]) {
         value.merge(nextValue(), uniquingKeysWith: { _, next in next })
+    }
+}
+
+private struct NavigationControlStyle: ButtonStyle {
+    @Environment(\.colorScheme) private var scheme
+    @State private var hovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(.primary)
+            .background {
+                Capsule()
+                    .fill(scheme == .dark ? Color.ink : Color(nsColor: .windowBackgroundColor))
+                    .overlay(Capsule().fill(.primary.opacity(configuration.isPressed ? 0.18 : hovered ? 0.12 : 0.056)))
+                    .overlay(Capsule().strokeBorder(.primary.opacity(0.1)))
+            }
+            .contentShape(Capsule())
+            .onHover { hovered = $0 }
     }
 }

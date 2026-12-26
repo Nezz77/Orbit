@@ -100,6 +100,7 @@ struct OverviewView: View {
                             .font(.system(size: 11, weight: .semibold))
                     }
                     .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
                     .disabled(prompter.wordCount == 0 && !prompter.isPresenting)
 
                     Button {
@@ -173,6 +174,7 @@ struct OverviewView: View {
                                 .font(.system(size: 10, weight: .semibold))
                         }
                         .buttonStyle(.glass)
+                        .buttonBorderShape(.circle)
                     }
                 }
                 .padding(.horizontal, 14)
@@ -270,10 +272,13 @@ struct OverviewView: View {
                     Spacer(minLength: 0)
                     Button { gestures.sendMedia(.previous) } label: { Image(systemName: "backward.fill") }
                         .buttonStyle(.glass)
+                        .buttonBorderShape(.circle)
                     Button { gestures.sendMedia(.playPause) } label: { Image(systemName: "playpause.fill") }
                         .buttonStyle(.glass)
+                        .buttonBorderShape(.circle)
                     Button { gestures.sendMedia(.next) } label: { Image(systemName: "forward.fill") }
                         .buttonStyle(.glass)
+                        .buttonBorderShape(.circle)
                     Spacer(minLength: 0)
                     Toggle("", isOn: $gestures.enabled)
                         .toggleStyle(OrbitSwitch())
@@ -555,6 +560,7 @@ struct OverviewView: View {
                     .padding(5)
             }
             .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
             .accessibilityLabel("Open \(title)")
         }
     }

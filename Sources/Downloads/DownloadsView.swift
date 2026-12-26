@@ -276,6 +276,7 @@ private struct DownloadRow: View {
     private func action(_ title: String, symbol: String, perform: @escaping () -> Void) -> some View {
         Button(action: perform) { Image(systemName: symbol) }
             .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
             .accessibilityLabel(title)
             .help(title)
     }

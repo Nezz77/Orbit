@@ -166,6 +166,7 @@ struct CleanupView: View {
                                 Image(systemName: "folder")
                             }
                             .buttonStyle(.glass)
+                            .buttonBorderShape(.circle)
                             .accessibilityLabel("Reveal \(item.name) in Finder")
                             .help(item.url.path)
                         }
