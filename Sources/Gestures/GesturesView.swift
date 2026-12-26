@@ -7,10 +7,15 @@ struct GesturesView: View {
         WorkspaceScroll {
             WorkspaceHeader(
                 title: "Trackpad",
-                subtitle: "Adjust brightness and volume by sliding along the edges of your trackpad."
+                subtitle: controller.modifier == .none
+                    ? "Slide one finger along either trackpad edge. No key needed."
+                    : "Hold \(controller.modifier.label) and slide one finger along either trackpad edge."
             ) {
-                Toggle("Edge gestures", isOn: $controller.enabled)
-                    .toggleStyle(OrbitSwitch())
+                HStack(spacing: 16) {
+                    GestureKeyMenu(key: $controller.modifier)
+                    Toggle("Edge gestures", isOn: $controller.enabled)
+                        .toggleStyle(OrbitSwitch())
+                }
             }
 
             if controller.enabled && !controller.isRunning {
@@ -45,9 +50,6 @@ struct GesturesView: View {
                     OrbitSectionTitle(title: "Gesture settings")
                     HStack(alignment: .top, spacing: 25) {
                         VStack(alignment: .leading, spacing: 10) {
-                            Picker("Hold to activate", selection: $controller.modifier) {
-                                ForEach(ModifierRequirement.allCases) { Text($0.label).tag($0) }
-                            }
                             Slider(value: $controller.edgeWidth, in: 0.10...0.30, step: 0.02) {
                                 Text("Edge width \(Int((controller.edgeWidth * 100).rounded()))%")
                                     .monospacedDigit()
@@ -182,5 +184,46 @@ private struct TrackpadIllustration: View {
             .foregroundStyle(color)
             .frame(width: 33, height: height)
             .background(color.opacity(enabled ? 0.22 : 0.11), in: RoundedRectangle(cornerRadius: 13))
+    }
+}
+
+struct GestureKeyMenu: View {
+    @Binding var key: ModifierRequirement
+    var compact = false
+
+    var body: some View {
+        Menu {
+            Picker("Activation key", selection: $key) {
+                ForEach(ModifierRequirement.allCases) { option in
+                    Text(title(for: option)).tag(option)
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            HStack(spacing: 6) {
+                if !compact { Image(systemName: "keyboard") }
+                Text(key == .none ? "No key" : "Hold \(title(for: key))")
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+            }
+            .font(.system(size: compact ? 11 : 13, weight: .semibold))
+            .fixedSize()
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(.glass)
+        .buttonBorderShape(.capsule)
+        .controlSize(compact ? .small : .large)
+        .accessibilityLabel("Gesture activation key")
+        .accessibilityValue(key.label)
+        .help("Choose which key to hold while sliding along a trackpad edge")
+    }
+
+    private func title(for option: ModifierRequirement) -> String {
+        switch option {
+        case .option: "⌥ Option"
+        case .control: "⌃ Control"
+        case .fn: "Fn"
+        case .none: "No key"
+        }
     }
 }

@@ -253,13 +253,11 @@ struct OverviewView: View {
                                 )
                             )
                             .frame(width: 96, height: 96)
-                        Circle()
-                            .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
-                            .frame(width: 82, height: 82)
-                        Text("Slide to\nadjust")
-                            .font(.system(size: 11, weight: .medium))
-                            .multilineTextAlignment(.center)
-                            .foregroundStyle(.white.opacity(0.88))
+                        VStack(spacing: 6) {
+                            GestureKeyMenu(key: $gestures.modifier, compact: true)
+                            Text("Slide to adjust")
+                                .font(.system(size: 10, weight: .medium))
+                        }
                     }
                     .frame(maxWidth: .infinity)
 
