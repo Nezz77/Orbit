@@ -103,6 +103,7 @@ private struct Thumbnail: View {
                 Heart(model: model, item: item, size: 14).background(.black.opacity(0.44), in: Circle()).padding(7)
             }
         }
+        .modifier(VelocityTilt())
         .contextMenu {
             Button("Preview") { model.select(item); model.expanded = true }
             Button(model.library.favorites.contains(item.id) ? "Remove from Favorites" : "Add to Favorites") {
@@ -118,5 +119,40 @@ private struct Thumbnail: View {
         .onAppear { thumbnail = NSImage(contentsOf: model.files.thumbnail(item)) }
         .help(item.name)
         .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+}
+
+/// Use pointer speed for the impulse, then settle even if the pointer stops on the card.
+private struct VelocityTilt: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var last: (point: CGPoint, time: TimeInterval)?
+    @State private var tilt = CGSize.zero
+
+    func body(content: Content) -> some View {
+        content
+            .rotation3DEffect(.degrees(reduced ? 0 : tilt.width), axis: (0, 1, 0))
+            .rotation3DEffect(.degrees(reduced ? 0 : -tilt.height), axis: (1, 0, 0))
+            .animation(.spring(duration: 0.24, bounce: 0.12), value: tilt)
+            .onContinuousHover(coordinateSpace: .global) { phase in
+                guard !reduced, case .active(let point) = phase else {
+                    last = nil
+                    tilt = .zero
+                    return
+                }
+                let now = ProcessInfo.processInfo.systemUptime
+                if let last {
+                    let dt = max(0.008, now - last.time)
+                    func angle(_ distance: CGFloat) -> CGFloat {
+                        max(-4, min(4, distance / dt / 280))
+                    }
+                    tilt = CGSize(width: angle(point.x - last.point.x), height: angle(point.y - last.point.y))
+                }
+                last = (point, now)
+            }
+            .task(id: last?.time) {
+                guard last != nil else { return }
+                do { try await Task.sleep(for: .milliseconds(90)) } catch { return }
+                tilt = .zero
+            }
     }
 }

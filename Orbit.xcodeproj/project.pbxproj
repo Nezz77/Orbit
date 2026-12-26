@@ -25,6 +25,7 @@
 		3B3EA9A38A2688FCFB7CF912 /* WorkspaceModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA57AE3AE7D94FB68FC5965F /* WorkspaceModel.swift */; };
 		3C55CE052C021C23D59EBA0C /* Desktop.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3F978722C34BD87B608F089 /* Desktop.swift */; };
 		41C90013817DE0387731E2F2 /* DownloadFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55450FB647FE041848017680 /* DownloadFiles.swift */; };
+		434E4F8B26C0AFAC8F303F59 /* OrbitMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC89BD12738BB90750136D78 /* OrbitMotion.swift */; };
 		44808B836F708D0674FBC930 /* Model.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7953E49FB65701E58AF712FE /* Model.swift */; };
 		490ECD6753E531AD54536D71 /* LevelController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4B773CF88AE0B97BB6AC2BB /* LevelController.swift */; };
 		4BA2E3585799C16A65CB9935 /* BrightnessController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 667F1410EB28853668D5AF32 /* BrightnessController.swift */; };
@@ -119,6 +120,7 @@
 		AA57AE3AE7D94FB68FC5965F /* WorkspaceModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceModel.swift; sourceTree = "<group>"; };
 		AB25E5CFA4CDD19786027E23 /* OrbitStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitStyle.swift; sourceTree = "<group>"; };
 		B3F978722C34BD87B608F089 /* Desktop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Desktop.swift; sourceTree = "<group>"; };
+		BC89BD12738BB90750136D78 /* OrbitMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitMotion.swift; sourceTree = "<group>"; };
 		C159590DACC620AB72A5EE4F /* MovieView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovieView.swift; sourceTree = "<group>"; };
 		C3B227D31C6A666A69D99297 /* WorkspaceShell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceShell.swift; sourceTree = "<group>"; };
 		C482E6B04485E0D8590A9577 /* Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Library.swift; sourceTree = "<group>"; };
@@ -205,6 +207,7 @@
 			isa = PBXGroup;
 			children = (
 				51453EDBEF3B59FB52EA1E34 /* OrbitApp.swift */,
+				BC89BD12738BB90750136D78 /* OrbitMotion.swift */,
 				40E1DF6B320D4525A3BB9DBD /* OrbitStorage.swift */,
 				AB25E5CFA4CDD19786027E23 /* OrbitStyle.swift */,
 				01B835D5C31B59EF797EFAF4 /* OverviewView.swift */,
@@ -445,6 +448,7 @@
 				0106BFB7129C73549328B3C4 /* NotchShape.swift in Sources */,
 				2A719E250634161972CEEC9C /* NotchViews.swift in Sources */,
 				17695B19D614A8BF5F3055F0 /* OrbitApp.swift in Sources */,
+				434E4F8B26C0AFAC8F303F59 /* OrbitMotion.swift in Sources */,
 				D5EC9341631F8FEB7EA6184F /* OrbitStorage.swift in Sources */,
 				197970CE4AB28C5B8D65CB40 /* OrbitStyle.swift in Sources */,
 				1224939C9AA1E6FCE925A1DA /* OverviewView.swift in Sources */,

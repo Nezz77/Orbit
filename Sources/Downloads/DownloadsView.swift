@@ -31,6 +31,7 @@ struct DownloadsView: View {
                             .accessibilityLabel("Download links")
                         Button("Add to Queue", systemImage: "plus") { addLinks() }
                             .buttonStyle(.glassProminent)
+                            .modifier(MagneticButton())
                             .disabled(linkText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
 
@@ -41,7 +42,7 @@ struct DownloadsView: View {
                             .help(manager.folder.path(percentEncoded: false))
                         Spacer()
                         Toggle("Sound on complete", isOn: $manager.soundOnComplete)
-                            .toggleStyle(.switch)
+                            .toggleStyle(OrbitSwitch())
                         Picker("Concurrent transfers", selection: $manager.maxConcurrent) {
                             ForEach(1...5, id: \.self) { Text("\($0)").tag($0) }
                         }
@@ -62,7 +63,7 @@ struct DownloadsView: View {
                         }
                         .fixedSize()
                     }
-                    .toggleStyle(.switch)
+                    .toggleStyle(OrbitSwitch())
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
@@ -79,9 +80,7 @@ struct DownloadsView: View {
                 HStack {
                     OrbitSectionTitle(title: "Transfers")
                     Spacer()
-                    TextField("Search…", text: $searchQuery)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(maxWidth: 180)
+                    TransferSearch(query: $searchQuery)
                     Picker("Filter transfers", selection: $filter) {
                         ForEach(DownloadFilter.allCases) { Text($0.rawValue).tag($0) }
                     }

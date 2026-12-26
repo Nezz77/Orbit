@@ -7,6 +7,8 @@ struct NotchOverlayView: View {
     let open: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var dropTargeted = false
+    @State private var minutes = 20
+    @Namespace private var tabSelection
 
     var body: some View {
         let geometry = presentation.geometry
@@ -42,11 +44,18 @@ struct NotchOverlayView: View {
         }
         .frame(width: size.width, height: size.height, alignment: .top)
         .background {
-            if !workspace.notchUseLiquidGlass {
-                shape.fill(.black)
+            if workspace.notchUseLiquidGlass {
+                Color.clear.glassEffect(.regular, in: shape)
+            }
+            shape.fill(.black.opacity(workspace.notchUseLiquidGlass && expanded ? 0.78 : 1))
+        }
+        .overlay {
+            if expanded {
+                shape.stroke(dropTargeted && workspace.notchEnableShelf ? Color.orbitCyan : .white.opacity(0.18),
+                             lineWidth: dropTargeted ? 3 : 1)
+                    .allowsHitTesting(false)
             }
         }
-        .glassEffect(workspace.notchUseLiquidGlass ? .regular : .identity, in: shape)
         .clipShape(shape)
         .contentShape(shape)
         .shadow(color: .black.opacity(expanded ? 0.55 : (isPill ? 0.35 : 0)), radius: 9, y: 5)
@@ -57,6 +66,7 @@ struct NotchOverlayView: View {
         .environment(\.colorScheme, .dark)
         .accessibilityIdentifier("OrbitNotch")
         .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { providers in
+            guard workspace.notchEnableShelf else { return false }
             for provider in providers {
                 _ = provider.loadObject(ofClass: URL.self) { url, _ in
                     guard let url else { return }
@@ -108,95 +118,102 @@ struct NotchOverlayView: View {
         .font(.system(size: 11, weight: .semibold))
         .monospacedDigit()
         .lineLimit(1)
+        .minimumScaleFactor(0.8)
         .padding(.horizontal, 12)
         .accessibilityElement(children: .combine)
     }
 
-    private var availableTabs: [NotchTab] {
-        NotchTab.allCases.filter { tab in
-            switch tab {
-            case .home: true
-            case .shelf: workspace.notchEnableShelf
-            case .timer: workspace.notchEnableTimerTab
-            case .clipboard: workspace.notchEnableClipboardTab
-            case .notes: workspace.notchEnableNotes
-            case .stats: workspace.notchEnableStats
-            case .colorPicker: workspace.notchEnableColorPicker
-            }
-        }
+    private var activeTab: NotchTab {
+        workspace.availableNotchTabs.contains(workspace.notchTab) ? workspace.notchTab : .home
     }
 
     private var controls: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                HStack(spacing: 6) {
-                    OrbitMark(size: 20)
-                    Text("Orbit")
-                        .font(.system(size: 12, weight: .semibold))
+        let geometry = presentation.geometry
+        let pill = workspace.notchShapeStyle.isPill(hasCutout: geometry.hasCutout)
+        // The notch shoulders occupy real space inside the panel's frame.
+        let inset = pill ? 14 : workspace.notchTopRadius + 12
+        let wide = geometry.expandedSize.width - 2 * inset >= 500
+        return VStack(spacing: 8) {
+            HStack(spacing: 5) {
+                HStack(spacing: 5) {
+                    OrbitMark(size: 19)
+                    if wide { Text("Orbit").font(.system(size: 12, weight: .semibold)) }
                 }
-                .frame(minWidth: 68, alignment: .leading)
+                .frame(width: wide ? 66 : 28, alignment: .leading)
 
                 Spacer(minLength: 0)
-
-                HStack(spacing: 3) {
-                    ForEach(availableTabs) { tab in
-                        Button {
-                            workspace.notchTab = tab
-                        } label: {
-                            Label(tab.rawValue, systemImage: tab.icon)
-                                .font(.system(size: 11, weight: workspace.notchTab == tab ? .semibold : .medium))
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 5)
-                                .background(
-                                    workspace.notchTab == tab ? Color.white.opacity(0.18) : Color.clear,
-                                    in: Capsule()
-                                )
+                HStack(spacing: 2) {
+                    ForEach(workspace.availableNotchTabs) { tab in
+                        let selected = activeTab == tab
+                        Button { workspace.notchTab = tab } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: tab.icon)
+                                    .font(.system(size: 12, weight: .semibold))
+                                if selected && wide {
+                                    Text(tab.rawValue).font(.system(size: 11, weight: .semibold))
+                                }
+                            }
+                            .foregroundStyle(selected ? .white : .white.opacity(0.68))
+                            .frame(minWidth: wide ? 34 : 29, minHeight: 26)
+                            .padding(.horizontal, selected && wide ? 10 : 0)
+                            .background {
+                                if selected {
+                                    Capsule().fill(Color.indigo.gradient)
+                                        .matchedGeometryEffect(id: "tab", in: tabSelection)
+                                }
+                            }
+                            .contentShape(.capsule)
                         }
                         .buttonStyle(.plain)
+                        .help(tab.rawValue)
+                        .accessibilityLabel(tab.rawValue)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }
                 .padding(3)
-                .background(Color.white.opacity(0.07), in: Capsule())
-
+                .background(.white.opacity(0.075), in: Capsule())
+                .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0.12), value: activeTab)
                 Spacer(minLength: 0)
 
-                HStack {
-                    Button {
-                        workspace.navigate(.notch)
-                    } label: {
-                        Image(systemName: "arrow.up.right")
-                            .font(.system(size: 11, weight: .semibold))
-                    }
-                    .buttonStyle(.glass)
-                    .accessibilityLabel("Open Orbit")
+                Button { workspace.navigate(.notch) } label: {
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 11, weight: .bold))
+                        .frame(width: 26, height: 26)
+                        .background(.white.opacity(0.09), in: Circle())
                 }
-                .frame(minWidth: 68, alignment: .trailing)
+                .buttonStyle(.plain)
+                .help("Open notch settings")
+                .accessibilityLabel("Open notch settings")
+                .frame(width: wide ? 66 : 28, alignment: .trailing)
             }
+            .frame(height: 32)
 
             tabContent
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(.horizontal, 22)
-        .padding(.top, presentation.geometry.controlTopPadding)
+        .padding(.horizontal, inset)
+        .padding(.top, geometry.controlTopPadding)
         .padding(.bottom, 14)
+        .foregroundStyle(.white)
+        .controlSize(.small)
     }
 
     @ViewBuilder
     private var tabContent: some View {
-        switch workspace.notchTab {
+        switch activeTab {
         case .home:
             homeTab
         case .shelf:
             shelfTab
         case .timer:
-            NotchCard {
-                VStack(spacing: 10) {
+            NotchCard(padding: 5) {
+                VStack(spacing: 4) {
                     TimerControls(activity: workspace.activity)
                     Toggle("Play chime when timer finishes", isOn: Binding(
                         get: { workspace.activity.timerSoundEnabled },
                         set: { workspace.activity.timerSoundEnabled = $0 }
                     ))
-                    .toggleStyle(.switch)
+                    .toggleStyle(OrbitSwitch())
                     .font(.system(size: 11))
                 }
                 .frame(maxWidth: .infinity)
@@ -214,7 +231,7 @@ struct NotchOverlayView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         case .stats:
-            HStack(spacing: 10) {
+            HStack(spacing: 5) {
                 notchStatCard("Battery", workspace.activity.batteryText, workspace.activity.batterySymbol, .orbitMint)
                 notchStatCard("CPU", workspace.activity.cpuText, "cpu", .orbitAccent)
                 notchStatCard("Memory", workspace.activity.memoryText, "memorychip", .orbitBlue)
@@ -226,7 +243,7 @@ struct NotchOverlayView: View {
                     Button("Pick Screen Color", systemImage: "eyedropper") {
                         workspace.activity.pickScreenColor()
                     }
-                    .buttonStyle(.glass)
+                    .buttonStyle(NotchActionStyle())
                     if let hex = workspace.activity.pickedColorHex {
                         Text("\(hex) · copied")
                             .font(.system(size: 12, weight: .semibold, design: .monospaced))
@@ -239,8 +256,8 @@ struct NotchOverlayView: View {
     }
 
     private func notchStatCard(_ title: String, _ value: String, _ icon: String, _ color: Color) -> some View {
-        NotchCard(padding: 10) {
-            VStack(spacing: 5) {
+        NotchCard(padding: 4) {
+            VStack(spacing: 3) {
                 Image(systemName: icon)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(color)
@@ -257,85 +274,146 @@ struct NotchOverlayView: View {
         }
     }
 
+    private var roomy: Bool {
+        let geometry = presentation.geometry
+        return geometry.expandedSize.width >= 550 &&
+            geometry.expandedSize.height - geometry.compactSize.height >= 180
+    }
+
     private var homeTab: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                NotchCard(padding: 10) {
-                    VStack(spacing: 6) {
-                        Text("System")
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.secondary)
-                        HStack(spacing: 10) {
-                            Label(workspace.activity.batteryText, systemImage: workspace.activity.batterySymbol)
-                                .foregroundStyle(Color.orbitMint)
-                            if workspace.notchShowCPU {
-                                Label(workspace.activity.cpuText, systemImage: "cpu")
-                                    .foregroundStyle(.secondary)
-                            }
+        HStack(spacing: 7) {
+            NotchCard(padding: 6) {
+                VStack(alignment: .leading, spacing: roomy ? 8 : 4) {
+                    if workspace.notchShowBattery && workspace.activity.batteryLevel != nil {
+                        metric(workspace.activity.batterySymbol, "Battery", workspace.activity.batteryText, .orbitMint)
+                    } else {
+                        metric("memorychip", "Memory", workspace.activity.memoryText, .orbitBlue)
+                    }
+                    if workspace.notchShowCPU {
+                        metric("cpu", "CPU", workspace.activity.cpuText, .orbitAccent)
+                    }
+                    if roomy && workspace.notchShowBattery && workspace.activity.batteryLevel != nil {
+                        metric("memorychip", "Memory", workspace.activity.memoryText, .orbitBlue)
+                    }
+                    if workspace.notchShowDownloads, let transfer = workspace.downloads.currentTransfer {
+                        Button { workspace.navigate(.downloads) } label: {
+                            metric("arrow.down.circle", "Download",
+                                   transfer.fraction?.formatted(.percent.precision(.fractionLength(0))) ?? "Active", .orbitBlue)
                         }
-                        .font(.system(size: 11, weight: .semibold))
-                        .monospacedDigit()
-                        if workspace.downloads.activeCount > 0 {
-                            Button {
-                                workspace.navigate(.downloads)
-                            } label: {
-                                Label("\(workspace.downloads.activeCount) downloading", systemImage: "arrow.down.circle")
-                                    .font(.system(size: 10, weight: .medium))
+                        .buttonStyle(.plain)
+                        .help(transfer.name)
+                    } else {
+                        metric("internaldrive", "Free", workspace.activity.storageText, .orbitCyan)
+                    }
+                }
+                .padding(.horizontal, roomy ? 9 : 3)
+            }
+
+            if workspace.notchShowMedia {
+                NotchCard(padding: 5) {
+                    VStack(spacing: roomy ? 14 : 7) {
+                        sectionTitle("Media", "waveform", .orbitAccent)
+                        if workspace.gestures.hasAccessibility {
+                            HStack(spacing: 3) {
+                                transport("backward.fill", "Previous", .previous)
+                                transport("playpause.fill", "Play or pause", .playPause)
+                                transport("forward.fill", "Next", .next)
+                            }
+                        } else {
+                            Button { workspace.gestures.requestAccessibility() } label: {
+                                Text("Enable media")
+                                    .font(.system(size: roomy ? 12 : 10, weight: .semibold))
+                                    .padding(.horizontal, 7)
+                                    .frame(height: roomy ? 32 : 25)
+                                    .background(Color.orbitAccent.opacity(0.2), in: Capsule())
                             }
                             .buttonStyle(.plain)
-                            .foregroundStyle(Color.orbitBlue)
-                        } else {
-                            Text(workspace.activity.storageText)
-                                .font(.system(size: 10))
-                                .foregroundStyle(.secondary)
+                            .help("Allow Accessibility access for media controls")
                         }
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-
-                if workspace.notchShowMedia {
-                    NotchCard(padding: 10) {
-                        VStack(spacing: 8) {
-                            Text("Media")
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(.secondary)
-                            MediaButtons(controller: workspace.gestures)
-                            if !workspace.gestures.hasAccessibility {
-                                Button("Allow Accessibility") { workspace.gestures.requestAccessibility() }
-                                    .buttonStyle(.link)
-                                    .font(.system(size: 10))
-                            }
-                        }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    }
-                }
-
-                NotchCard(padding: 10) {
-                    VStack(spacing: 8) {
-                        Text("Timer")
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.secondary)
-                        TimerControls(activity: workspace.activity)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
 
-            if let activeDownload = workspace.downloads.currentTransfer {
-                NotchCard(padding: 8) {
-                    HStack(spacing: 10) {
-                        Text(activeDownload.name)
-                            .font(.system(size: 10, weight: .medium))
-                            .lineLimit(1)
-                        if let progress = activeDownload.fraction {
-                            ProgressView(value: progress)
+            NotchCard(padding: 5) {
+                VStack(spacing: roomy ? 14 : 7) {
+                    sectionTitle("Timer", "timer", .orbitAmber)
+                    HStack(spacing: 5) {
+                        if workspace.activity.timerRunning {
+                            Text(workspace.activity.timerText)
+                                .monospacedDigit()
+                                .minimumScaleFactor(0.75)
                         } else {
-                            ProgressView().controlSize(.small)
+                            Menu {
+                                ForEach([1, 5, 10, 15, 20, 25, 30, 45, 60], id: \.self) { value in
+                                    Button("\(value) min") { minutes = value }
+                                }
+                            } label: {
+                                HStack(spacing: 3) {
+                                    Text("\(minutes)m")
+                                    Image(systemName: "chevron.down").font(.system(size: 8))
+                                }
+                            }
+                            .menuStyle(.borderlessButton)
+                            .menuIndicator(.hidden)
+                            .fixedSize()
+                            .accessibilityLabel("Timer duration")
                         }
+                        Button {
+                            if workspace.activity.timerRunning { workspace.activity.stopTimer() }
+                            else { workspace.activity.startTimer(minutes: minutes) }
+                        } label: {
+                            Image(systemName: workspace.activity.timerRunning ? "stop.fill" : "play.fill")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(.black)
+                                .frame(width: roomy ? 34 : 25, height: roomy ? 34 : 25)
+                                .background(Color.orbitAmber, in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(workspace.activity.timerRunning ? "Stop timer" : "Start timer")
                     }
+                    .font(.system(size: roomy ? 16 : 12, weight: .semibold, design: .rounded))
                 }
             }
         }
+        .lineLimit(1)
+    }
+
+    private func sectionTitle(_ title: String, _ symbol: String, _ tint: Color) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: symbol).foregroundStyle(tint)
+            Text(title).foregroundStyle(.white.opacity(0.8))
+        }
+        .font(.system(size: roomy ? 12 : 10, weight: .semibold))
+    }
+
+    private func metric(_ symbol: String, _ title: String, _ value: String, _ tint: Color) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: symbol).frame(width: 15).foregroundStyle(tint)
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    Text(title).foregroundStyle(.white.opacity(0.68))
+                    Spacer(minLength: 3)
+                    Text(value)
+                }
+                HStack { Spacer(minLength: 0); Text(value).minimumScaleFactor(0.75) }
+            }
+        }
+        .font(.system(size: roomy ? 12 : 10, weight: .medium))
+        .monospacedDigit()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title), \(value)")
+    }
+
+    private func transport(_ icon: String, _ title: String, _ command: MediaKeyController.Command) -> some View {
+        Button { workspace.gestures.sendMedia(command) } label: {
+            Image(systemName: icon)
+                .font(.system(size: 11, weight: .bold))
+                .frame(width: roomy ? 34 : 25, height: roomy ? 34 : 25)
+                .background(.white.opacity(command == .playPause ? 0.18 : 0.06), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .help(title)
+        .accessibilityLabel(title)
     }
 
     private var shelfTab: some View {
@@ -362,7 +440,7 @@ struct NotchOverlayView: View {
                                         .font(.system(size: 11))
                                         .lineLimit(1)
                                 }
-                                .buttonStyle(.glass)
+                                .buttonStyle(NotchActionStyle())
                                 Button {
                                     workspace.activity.removeShelfItem(item)
                                 } label: {
@@ -386,7 +464,7 @@ struct NotchOverlayView: View {
                     Button("Enable Clipboard History") {
                         workspace.activity.capturesClipboard = true
                     }
-                    .buttonStyle(.glass)
+                    .buttonStyle(NotchActionStyle())
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if workspace.activity.clips.isEmpty {
@@ -423,6 +501,17 @@ struct NotchOverlayView: View {
     }
 }
 
+private struct NotchActionStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(Color.indigo.opacity(configuration.isPressed ? 0.45 : 0.85), in: Capsule())
+    }
+}
+
 private struct NotchCard<Content: View>: View {
     var padding: CGFloat = 12
     @ViewBuilder var content: Content
@@ -431,10 +520,10 @@ private struct NotchCard<Content: View>: View {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 13))
+            .background(LinearGradient(colors: [.white.opacity(0.105), .white.opacity(0.045)], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 14))
             .overlay {
-                RoundedRectangle(cornerRadius: 13)
-                    .strokeBorder(Color.white.opacity(0.11), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 14)
+                    .strokeBorder(Color.white.opacity(0.1), lineWidth: 0.7)
                     .allowsHitTesting(false)
             }
     }
@@ -449,7 +538,7 @@ struct NotchSettingsView: View {
         WorkspaceScroll {
             WorkspaceHeader(title: "Notch", subtitle: "Keep your system status and quick controls beside the camera.") {
                 Toggle("Show notch", isOn: $workspace.notchEnabled)
-                    .toggleStyle(.switch)
+                    .toggleStyle(OrbitSwitch())
             }
 
             OrbitCard {
@@ -465,7 +554,7 @@ struct NotchSettingsView: View {
                         Toggle("Minimalistic mode", isOn: $workspace.notchMinimalistic)
                         Toggle("Haptic feedback", isOn: $workspace.notchHaptics)
                     }
-                    .toggleStyle(.switch)
+                    .toggleStyle(OrbitSwitch())
 
                     HStack(spacing: 20) {
                         Slider(value: $workspace.notchWidth, in: 460...800, step: 10) {
@@ -506,7 +595,7 @@ struct NotchSettingsView: View {
                         Toggle("Stats", isOn: $workspace.notchEnableStats)
                         Toggle("Color Picker", isOn: $workspace.notchEnableColorPicker)
                     }
-                    .toggleStyle(.switch)
+                    .toggleStyle(OrbitSwitch())
                 }
             }
 
@@ -535,12 +624,12 @@ struct NotchSettingsView: View {
                         Toggle("Show battery in notch", isOn: $workspace.notchShowBattery)
                         Toggle("Show active downloads", isOn: $workspace.notchShowDownloads)
                     }
-                    .toggleStyle(.switch)
+                    .toggleStyle(OrbitSwitch())
                     HStack(spacing: 18) {
                         Toggle("Show CPU in expanded notch", isOn: $workspace.notchShowCPU)
                         Toggle("Show media controls in notch", isOn: $workspace.notchShowMedia)
                     }
-                    .toggleStyle(.switch)
+                    .toggleStyle(OrbitSwitch())
                 }
             }
 
@@ -559,7 +648,7 @@ struct NotchSettingsView: View {
                         OrbitSectionTitle(title: "Timer")
                         TimerControls(activity: workspace.activity)
                         Toggle("Play chime when timer finishes", isOn: $activity.timerSoundEnabled)
-                            .toggleStyle(.switch)
+                            .toggleStyle(OrbitSwitch())
                     }
                 }
 
@@ -587,7 +676,7 @@ struct NotchSettingsView: View {
                         }
                         .fixedSize()
                         Toggle("Remember copied text", isOn: $activity.capturesClipboard)
-                            .toggleStyle(.switch)
+                            .toggleStyle(OrbitSwitch())
                     }
                     if workspace.activity.capturesClipboard && !workspace.activity.clips.isEmpty {
                         ForEach(workspace.activity.clips) { clip in

@@ -139,19 +139,7 @@ struct OverviewView: View {
                     title: "Notch",
                     page: .notch
                 ) {
-                    Menu {
-                        ForEach(NotchTab.allCases) { tab in
-                            Button(tab.rawValue) { workspace.notchTab = tab }
-                        }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text(workspace.notchTab.rawValue)
-                            Image(systemName: "chevron.down").font(.system(size: 8))
-                        }
-                        .font(.system(size: 11, weight: .medium))
-                    }
-                    .menuStyle(.borderlessButton)
-                    .fixedSize()
+                    NotchTabMenu(workspace: workspace)
                 }
 
                 HStack(spacing: 12) {
@@ -289,7 +277,7 @@ struct OverviewView: View {
                         .buttonStyle(.glass)
                     Spacer(minLength: 0)
                     Toggle("", isOn: $gestures.enabled)
-                        .toggleStyle(.switch)
+                        .toggleStyle(OrbitSwitch())
                         .labelsHidden()
                         .accessibilityLabel("Enable trackpad edge gestures")
                 }
@@ -392,15 +380,13 @@ struct OverviewView: View {
                     Button {
                         if !cleanup.hasScanned {
                             cleanup.scan()
-                        } else if cleanup.selection.isEmpty {
-                            workspace.selected = .cleanup
                         } else {
-                            cleanup.moveSelectionToTrash()
+                            workspace.selected = .cleanup
                         }
                     } label: {
                         Label(
-                            !cleanup.hasScanned ? "Scan Storage" : (cleanup.selection.isEmpty ? "Review Items" : "Clean"),
-                            systemImage: !cleanup.hasScanned ? "magnifyingglass" : "trash"
+                            !cleanup.hasScanned ? "Scan Storage" : "Review Items",
+                            systemImage: !cleanup.hasScanned ? "magnifyingglass" : "checklist"
                         )
                         .font(.system(size: 12, weight: .semibold))
                         .frame(maxWidth: .infinity)
@@ -451,9 +437,7 @@ struct OverviewView: View {
                     title: "Downloads",
                     page: .downloads
                 ) {
-                    TextField("Search downloads…", text: $downloadSearch)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 150)
+                    TransferSearch(query: $downloadSearch, width: 145)
                         .font(.system(size: 11))
                 }
 
@@ -573,6 +557,47 @@ struct OverviewView: View {
             }
             .buttonStyle(.glass)
             .accessibilityLabel("Open \(title)")
+        }
+    }
+}
+
+// Let macOS anchor the menu to the invoking button and flip it near screen edges.
+private struct NotchTabMenu: View {
+    let workspace: WorkspaceModel
+    @State private var presented = false
+
+    var body: some View {
+        Button { presented.toggle() } label: {
+            HStack(spacing: 4) {
+                Text(workspace.availableNotchTabs.contains(workspace.notchTab) ? workspace.notchTab.rawValue : "Home")
+                Image(systemName: "chevron.down")
+                    .rotationEffect(.degrees(presented ? 180 : 0))
+            }
+            .font(.system(size: 11, weight: .medium))
+        }
+        .buttonStyle(.glass)
+        .accessibilityLabel("Choose notch tab")
+        .popover(isPresented: $presented, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(workspace.availableNotchTabs) { tab in
+                    Button {
+                        workspace.notchTab = tab
+                        presented = false
+                    } label: {
+                        HStack {
+                            Image(systemName: tab.icon).frame(width: 18)
+                            Text(tab.rawValue)
+                            Spacer()
+                            if workspace.notchTab == tab { Image(systemName: "checkmark") }
+                        }
+                        .padding(6)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.accessoryBar)
+                }
+            }
+            .frame(width: 158)
+            .padding(8)
         }
     }
 }

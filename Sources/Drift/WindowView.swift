@@ -101,6 +101,7 @@ struct DriftWindowView: View {
                 .padding(.horizontal, 15).frame(height: 35)
             }
             .buttonStyle(SoftButton(radius: 18)).disabled(model.progress != nil)
+            .modifier(MagneticButton())
             .keyboardShortcut("o", modifiers: .command)
             .help("Import videos and animated images (⌘O)")
             Button { model.sheet = .settings } label: {

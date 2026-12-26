@@ -50,12 +50,30 @@ struct Heart: View {
     @ObservedObject var model: DriftModel
     let item: Wallpaper
     var size: CGFloat = 18
+    @Environment(\.accessibilityReduceMotion) private var reduced
     private var active: Bool { model.library.favorites.contains(item.id) }
     var body: some View {
         Button { model.favorite(item) } label: {
-            Image(systemName: active ? "heart.fill" : "heart")
+            Image(systemName: "heart")
                 .font(.system(size: size, weight: .medium))
-                .foregroundStyle(active ? Color.lavender : .white.opacity(0.88))
+                .foregroundStyle(active ? Color.pink : .white.opacity(0.88))
+                .overlay {
+                    Image(systemName: "heart.fill")
+                        .font(.system(size: size, weight: .medium))
+                        .foregroundStyle(.pink.gradient)
+                        .mask {
+                            Circle().scaleEffect(1.7)
+                                .offset(y: active ? 0 : size * 1.6)
+                        }
+                }
+                .animation(reduced ? nil : .easeInOut(duration: 0.28), value: active)
+                .keyframeAnimator(initialValue: 1.0, trigger: active) { [reduced] icon, scale in
+                    icon.scaleEffect(reduced ? 1 : scale)
+                } keyframes: { _ in
+                    LinearKeyframe(0.88, duration: 0.07)
+                    SpringKeyframe(1.18, duration: 0.14)
+                    SpringKeyframe(1, duration: 0.2)
+                }
                 .frame(width: 30, height: 30)
                 .contentShape(Rectangle())
         }

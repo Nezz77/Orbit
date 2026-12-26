@@ -4,14 +4,26 @@ import SwiftUI
 struct CleanupView: View {
     @Bindable var model: CleanupModel
     @State private var confirming = false
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
         WorkspaceScroll {
             WorkspaceHeader(title: "Cleanup", subtitle: "Review caches, logs, and build files before moving them to Trash.") {
-                Button(model.hasScanned ? "Scan Again" : "Scan Storage", systemImage: "magnifyingglass") { model.scan() }
-                    .buttonStyle(.glassProminent)
-                    .controlSize(.large)
-                    .disabled(model.scanning || model.cleaning)
+                Button { model.scan() } label: {
+                    HStack(spacing: 6) {
+                        if model.scanning {
+                            ProgressView().controlSize(.small)
+                            Text("Scanning…")
+                        } else {
+                            Label(model.hasScanned ? "Scan Again" : "Scan Storage", systemImage: "magnifyingglass")
+                        }
+                    }
+                    .animation(reduced ? nil : .easeInOut(duration: 0.2), value: model.scanning)
+                }
+                .buttonStyle(.glassProminent)
+                .controlSize(.large)
+                .modifier(MagneticButton())
+                .disabled(model.scanning || model.cleaning)
             }
 
             if let message = model.scanNotice {
@@ -34,35 +46,38 @@ struct CleanupView: View {
                 .foregroundStyle(Color.orbitAmber)
             }
 
-            if model.scanning {
-                OrbitCard {
-                    ProgressView("Scanning storage…")
-                        .controlSize(.small)
-                        .frame(maxWidth: .infinity, minHeight: 178)
+            Group {
+                if model.scanning {
+                    ScanSkeleton()
+                } else {
+                    scanResults
                 }
-            } else if !model.hasScanned {
-                OrbitCard {
-                    OrbitEmptyState(
-                        symbol: "internaldrive", title: "Ready to scan",
-                        message: "Orbit checks app caches, user logs, Xcode DerivedData, Homebrew, and npm.",
-                        tint: .orbitMint
-                    )
-                }
-            } else if model.items.isEmpty {
-                OrbitCard {
-                    OrbitEmptyState(symbol: "checkmark.seal", title: "No cleanup items found",
-                                    message: "Scan again after your apps rebuild their caches.", tint: .orbitMint)
-                }
-            } else {
-                summary
-                results
             }
+            .animation(reduced ? nil : .easeOut(duration: 0.22), value: model.scanning)
         }
-        .alert("Move \(model.selection.count.formatted()) \(model.selection.count == 1 ? "item" : "items") to Trash?", isPresented: $confirming) {
-            Button("Cancel", role: .cancel) {}
-            Button("Move to Trash", role: .destructive) { model.moveSelectionToTrash() }
-        } message: {
-            Text("The selected items use about \(formattedSize(model.selectedBytes)). macOS keeps them in Trash until it’s emptied.")
+        .sheet(isPresented: $confirming) {
+            TrashConfirmation(model: model)
+        }
+    }
+
+    @ViewBuilder
+    private var scanResults: some View {
+        if !model.hasScanned {
+            OrbitCard {
+                OrbitEmptyState(
+                    symbol: "internaldrive", title: "Ready to scan",
+                    message: "Orbit checks app caches, user logs, Xcode DerivedData, Homebrew, and npm.",
+                    tint: .orbitMint
+                )
+            }
+        } else if model.items.isEmpty {
+            OrbitCard {
+                OrbitEmptyState(symbol: "checkmark.seal", title: "No cleanup items found",
+                                message: "Scan again after your apps rebuild their caches.", tint: .orbitMint)
+            }
+        } else {
+            summary
+            results
         }
     }
 
@@ -80,7 +95,7 @@ struct CleanupView: View {
             Spacer()
             if model.cleaning { ProgressView().controlSize(.small) }
             Toggle("Dry run", isOn: $model.dryRun)
-                .toggleStyle(.switch)
+                .toggleStyle(OrbitSwitch())
             Button(model.dryRun ? "Preview Cleanup…" : "Move to Trash…", systemImage: model.dryRun ? "eye" : "trash") {
                 if model.dryRun {
                     model.moveSelectionToTrash()
@@ -160,7 +175,91 @@ struct CleanupView: View {
         }
     }
 
-    private func formattedSize(_ bytes: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+}
+
+private func formattedSize(_ bytes: Int64) -> String {
+    ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+}
+
+private struct ScanSkeleton: View {
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var glowing = false
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ForEach(0..<4) { row in
+                OrbitCard(padding: 12) {
+                    HStack(spacing: 12) {
+                        RoundedRectangle(cornerRadius: 8).frame(width: 30, height: 30)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Capsule().frame(width: CGFloat(150 + row % 3 * 40), height: 10)
+                            Capsule().frame(width: 92, height: 7)
+                        }
+                        Spacer()
+                        Capsule().frame(width: 60, height: 10)
+                    }
+                    .foregroundStyle(.secondary.opacity(glowing && !reduced ? 0.3 : 0.13))
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Scanning storage")
+        .onAppear {
+            if !reduced { withAnimation(.easeInOut(duration: 0.75).repeatForever()) { glowing = true } }
+        }
+    }
+}
+
+private struct TrashConfirmation: View {
+    let model: CleanupModel
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var holding = false
+    @State private var submitted = false
+    private let duration = 0.9
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Move \(model.selection.count) \(model.selection.count == 1 ? "item" : "items") to Trash?")
+                .font(.headline)
+            Text("The selection uses about \(formattedSize(model.selectedBytes)). Files stay in Trash until you empty it.")
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Spacer()
+                Text(holding ? "Keep holding…" : "Hold to move to Trash")
+                    .font(.callout.bold())
+                    .frame(width: 180, height: 34)
+                    .background(alignment: .leading) {
+                        Rectangle().fill(.red.opacity(0.4))
+                            .scaleEffect(x: holding ? 1 : 0, anchor: .leading)
+                            .animation(holding && !reduced ? .linear(duration: duration) : nil, value: holding)
+                    }
+                    .background(.red.opacity(0.14), in: Capsule())
+                    .clipShape(Capsule())
+                    .contentShape(Capsule())
+                    .onLongPressGesture(minimumDuration: duration, maximumDistance: 15,
+                                        perform: submit, onPressingChanged: { holding = $0 })
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { submit() }
+            }
+            Text("Release early to cancel. Press ⌘↩ to confirm with the keyboard.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(24)
+        .frame(width: 380)
+        .focusable()
+        .onKeyPress(keys: [.return], phases: .down) { key in
+            guard key.modifiers.contains(.command) else { return .ignored }
+            submit()
+            return .handled
+        }
+    }
+
+    private func submit() {
+        guard !submitted, !model.dryRun, !model.selection.isEmpty else { return }
+        submitted = true
+        model.moveSelectionToTrash()
+        dismiss()
     }
 }

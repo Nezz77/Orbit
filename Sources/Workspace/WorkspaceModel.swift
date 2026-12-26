@@ -186,6 +186,20 @@ final class WorkspaceModel {
 
     var notchTab: NotchTab = .home
 
+    var availableNotchTabs: [NotchTab] {
+        NotchTab.allCases.filter { tab in
+            switch tab {
+            case .home: true
+            case .shelf: notchEnableShelf
+            case .timer: notchEnableTimerTab
+            case .clipboard: notchEnableClipboardTab
+            case .notes: notchEnableNotes
+            case .stats: notchEnableStats
+            case .colorPicker: notchEnableColorPicker
+            }
+        }
+    }
+
     var notchShapeStyle: NotchShapeStyle {
         didSet { defaults.set(notchShapeStyle.rawValue, forKey: "notch.shapeStyle") }
     }

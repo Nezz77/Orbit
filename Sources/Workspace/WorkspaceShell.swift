@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 
 struct WorkspaceShell: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let workspace: WorkspaceModel
     @Environment(\.openWindow) private var openWindow
 
@@ -100,7 +101,22 @@ struct WorkspaceShell: View {
                 ) {
                     workspace.selected = page
                 }
+                .anchorPreference(key: TabBounds.self, value: .bounds) { [page: $0] }
             }
+        }
+        .backgroundPreferenceValue(TabBounds.self) { bounds in
+            GeometryReader { proxy in
+                if let anchor = bounds[workspace.selected] {
+                    let rect = proxy[anchor]
+                    NavigationPill()
+                        .frame(width: rect.width, height: rect.height)
+                        .position(x: rect.midX, y: rect.midY)
+                        .animation(reduceMotion ? nil : .timingCurve(0.25, 0.8, 0.25, 1, duration: 0.46),
+                                   value: workspace.selected)
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
     }
 
@@ -134,16 +150,14 @@ private struct TopNavItem: View {
                     .font(.system(size: 12, weight: .semibold))
                 if !compact || selected {
                     Text(title)
-                        .font(.system(size: 12, weight: selected ? .semibold : .medium))
+                        .font(.system(size: 12, weight: .semibold))
                 }
             }
             .foregroundStyle(selected ? .white : .primary.opacity(0.82))
             .padding(.horizontal, 11)
             .padding(.vertical, 6)
             .background {
-                if selected {
-                    Capsule().fill(Color.orbitBlue.opacity(0.85))
-                } else if hovering {
+                if hovering && !selected {
                     Capsule().fill(.primary.opacity(0.08))
                 }
             }
@@ -184,7 +198,7 @@ struct OrbitSettingsView: View {
                     Toggle("Show the notch panel", isOn: $workspace.notchEnabled)
                     Toggle("Enable trackpad edge gestures", isOn: $gestures.enabled)
                 }
-                .toggleStyle(.switch)
+                .toggleStyle(OrbitSwitch())
             }
             OrbitCard {
                 VStack(alignment: .leading, spacing: 12) {
@@ -192,7 +206,7 @@ struct OrbitSettingsView: View {
                     Toggle("Launch Orbit at login", isOn: $workspace.launchAtLogin)
                     Toggle("Hide Dock icon (run in menu bar)", isOn: $workspace.hideDockIcon)
                 }
-                .toggleStyle(.switch)
+                .toggleStyle(OrbitSwitch())
             }
             OrbitCard {
                 VStack(alignment: .leading, spacing: 12) {
@@ -206,5 +220,27 @@ struct OrbitSettingsView: View {
                 }
             }
         }
+    }
+}
+
+// Keep a single indicator outside the native buttons so their press transactions
+// cannot interrupt the glide. Resolve the destination in the current row's layout.
+private struct TabBounds: PreferenceKey {
+    static let defaultValue: [WorkspacePage: Anchor<CGRect>] = [:]
+    static func reduce(value: inout [WorkspacePage: Anchor<CGRect>],
+                       nextValue: () -> [WorkspacePage: Anchor<CGRect>]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, next in next })
+    }
+}
+
+private struct NavigationPill: View {
+    var body: some View {
+        Capsule()
+            .fill(LinearGradient(colors: [Color(red: 0.22, green: 0.55, blue: 0.98),
+                                          Color(red: 0.12, green: 0.34, blue: 0.79)],
+                                 startPoint: .top, endPoint: .bottom))
+            .overlay(Capsule().strokeBorder(.linearGradient(colors: [.white.opacity(0.65), .clear],
+                                                            startPoint: .top, endPoint: .bottom)))
+            .shadow(color: .blue.opacity(0.23), radius: 4, y: 2)
     }
 }

@@ -10,7 +10,7 @@ struct GesturesView: View {
                 subtitle: "Adjust brightness and volume by sliding along the edges of your trackpad."
             ) {
                 Toggle("Edge gestures", isOn: $controller.enabled)
-                    .toggleStyle(.switch)
+                    .toggleStyle(OrbitSwitch())
             }
 
             if controller.enabled && !controller.isRunning {
