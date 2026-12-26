@@ -27,7 +27,7 @@ struct WorkspaceShell: View {
     }
 
     private var topNavigationBar: some View {
-        GlassEffectContainer(spacing: 12) {
+        GlassEffectContainer(spacing: 0) {
             HStack(spacing: 12) {
                 HStack(spacing: 8) {
                     OrbitMark(size: 26)
@@ -85,7 +85,13 @@ struct WorkspaceShell: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
-            .glassEffect(.regular, in: .capsule)
+            .background {
+                // Separate the bar from the moving glass so SwiftUI doesn't fuse them.
+                GlassEffectContainer(spacing: 0) {
+                    Color.clear.glassEffect(.regular, in: .capsule)
+                }
+                .allowsHitTesting(false)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .center)
     }
@@ -108,11 +114,15 @@ struct WorkspaceShell: View {
             GeometryReader { proxy in
                 if let anchor = bounds[workspace.selected] {
                     let rect = proxy[anchor]
-                    NavigationPill()
-                        .frame(width: rect.width, height: rect.height)
-                        .position(x: rect.midX, y: rect.midY)
-                        .animation(reduceMotion ? nil : .timingCurve(0.25, 0.8, 0.25, 1, duration: 0.46),
-                                   value: workspace.selected)
+                    // Keep the glass in its own layer below the labels during the glide.
+                    GlassEffectContainer(spacing: 0) {
+                        Color.clear
+                            .glassEffect(.regular.tint(.blue.opacity(0.55)).interactive(), in: .capsule)
+                    }
+                    .frame(width: rect.width, height: rect.height)
+                    .position(x: rect.midX, y: rect.midY)
+                    .animation(reduceMotion ? nil : .timingCurve(0.25, 0.8, 0.25, 1, duration: 0.46),
+                               value: workspace.selected)
                 }
             }
             .allowsHitTesting(false)
@@ -153,7 +163,7 @@ private struct TopNavItem: View {
                         .font(.system(size: 12, weight: .semibold))
                 }
             }
-            .foregroundStyle(selected ? .white : .primary.opacity(0.82))
+            .foregroundStyle(.primary.opacity(selected ? 1 : 0.82))
             .padding(.horizontal, 11)
             .padding(.vertical, 6)
             .background {
@@ -230,17 +240,5 @@ private struct TabBounds: PreferenceKey {
     static func reduce(value: inout [WorkspacePage: Anchor<CGRect>],
                        nextValue: () -> [WorkspacePage: Anchor<CGRect>]) {
         value.merge(nextValue(), uniquingKeysWith: { _, next in next })
-    }
-}
-
-private struct NavigationPill: View {
-    var body: some View {
-        Capsule()
-            .fill(LinearGradient(colors: [Color(red: 0.22, green: 0.55, blue: 0.98),
-                                          Color(red: 0.12, green: 0.34, blue: 0.79)],
-                                 startPoint: .top, endPoint: .bottom))
-            .overlay(Capsule().strokeBorder(.linearGradient(colors: [.white.opacity(0.65), .clear],
-                                                            startPoint: .top, endPoint: .bottom)))
-            .shadow(color: .blue.opacity(0.23), radius: 4, y: 2)
     }
 }
