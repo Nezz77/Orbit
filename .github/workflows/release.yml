@@ -1,0 +1,74 @@
+name: Release Orbit for macOS
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install create-dmg
+        run: brew install create-dmg
+
+      - name: Build Orbit and its embedded screen saver
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk macosx --show-sdk-version
+
+          # Map version tags (including prereleases) to Apple's numeric version.
+          # For other v* tags, retain the project's marketing version.
+          build_args=(build)
+          if [[ "$GITHUB_REF_NAME" =~ ^v([0-9]+(\.[0-9]+){0,2})([-+].*)?$ ]]; then
+            build_args+=("MARKETING_VERSION=${BASH_REMATCH[1]}")
+          fi
+          xcodebuild -project Orbit.xcodeproj \
+            -scheme Orbit \
+            -configuration Release \
+            -destination 'generic/platform=macOS' \
+            -derivedDataPath "$RUNNER_TEMP/OrbitDerivedData" \
+            ONLY_ACTIVE_ARCH=NO \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            "${build_args[@]}"
+
+      - name: Package and verify the disk image
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/OrbitDerivedData/Build/Products/Release/Orbit.app"
+          saver="Contents/Resources/OrbitDrift.saver"
+          test -x "$app/Contents/MacOS/Orbit"
+          test -x "$app/$saver/Contents/MacOS/OrbitDriftSaver"
+          codesign --verify --deep --strict "$app"
+          codesign --verify --strict "$app/$saver"
+
+          stage="$(mktemp -d "$RUNNER_TEMP/OrbitDMG.XXXXXX")"
+          ditto "$app" "$stage/Orbit.app"
+          mkdir -p dist
+          tag="${GITHUB_REF_NAME//[^a-zA-Z0-9._-]/-}"
+          dmg="dist/Orbit-$tag.dmg"
+          # Skip Finder automation on the headless runner.
+          create-dmg --volname "Orbit" --app-drop-link 420 180 \
+            --skip-jenkins "$dmg" "$stage"
+          hdiutil verify "$dmg"
+          echo "dmg=$dmg" >> "$GITHUB_OUTPUT"
+
+      - name: Publish Orbit to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: ${{ steps.package.outputs.dmg }}
+          fail_on_unmatched_files: true
