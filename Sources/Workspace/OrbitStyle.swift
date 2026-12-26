@@ -33,32 +33,11 @@ struct OrbitMark: View {
     var size: CGFloat = 34
 
     var body: some View {
-        Canvas { context, frame in
-            let scale = frame.width / 40
-            var drawing = context
-            drawing.scaleBy(x: scale, y: scale)
-
-            let shape = RoundedRectangle(cornerRadius: 11).path(in: CGRect(x: 0, y: 0, width: 40, height: 40))
-            drawing.fill(shape, with: .linearGradient(
-                Gradient(colors: [Color(red: 0.16, green: 0.11, blue: 0.42), Color(red: 0.37, green: 0.28, blue: 0.75)]),
-                startPoint: .zero, endPoint: CGPoint(x: 40, y: 40)
-            ))
-            drawing.stroke(shape, with: .color(.white.opacity(0.23)), lineWidth: 0.8)
-
-            let center = CGPoint(x: 20, y: 20)
-            for (angle, opacity) in [(CGFloat(-0.55), 0.92), (CGFloat(0.68), 0.43)] {
-                var ring = drawing
-                ring.translateBy(x: center.x, y: center.y)
-                ring.rotate(by: .radians(angle))
-                ring.stroke(Path(ellipseIn: CGRect(x: -13, y: -6, width: 26, height: 12)),
-                            with: .color(.white.opacity(opacity)), lineWidth: 1.15)
-            }
-            drawing.fill(Path(ellipseIn: CGRect(x: 17, y: 17, width: 6, height: 6)), with: .color(.white))
-            drawing.fill(Path(ellipseIn: CGRect(x: 27.5, y: 11.5, width: 4.5, height: 4.5)),
-                         with: .color(Color(red: 0.57, green: 0.98, blue: 0.86)))
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
+        Image("OrbitBrand")
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
     }
 }
 

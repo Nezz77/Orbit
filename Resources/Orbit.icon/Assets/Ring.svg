@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="orbit" x1="0%" y1="0%" x2="80%" y2="100%">
+      <stop stop-color="#69D8FF"/>
+      <stop offset="0.5" stop-color="#485CF8"/>
+      <stop offset="1" stop-color="#7026DA"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#orbit)" fill-rule="evenodd" transform="rotate(-34 512 512)" d="M940 512a428 285 0 1 1-856 0a428 285 0 1 1 856 0ZM843 512a331 188 0 1 0-662 0a331 188 0 1 0 662 0Z"/>
+</svg>

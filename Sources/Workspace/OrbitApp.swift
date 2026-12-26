@@ -28,8 +28,12 @@ struct OrbitApp: App {
             }
         }
 
-        MenuBarExtra("Orbit", systemImage: "circle.dotted.circle") {
+        MenuBarExtra {
             OrbitMenu(workspace: workspace)
+        } label: {
+            Image("OrbitBrand")
+                .renderingMode(.template)
+                .accessibilityLabel("Orbit")
         }
     }
 }

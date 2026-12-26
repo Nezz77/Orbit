@@ -24,6 +24,7 @@
 		3B06A57738536B85C05D7E80 /* GestureController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12A62E68F740DC285AAB65F5 /* GestureController.swift */; };
 		3B3EA9A38A2688FCFB7CF912 /* WorkspaceModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA57AE3AE7D94FB68FC5965F /* WorkspaceModel.swift */; };
 		3C55CE052C021C23D59EBA0C /* Desktop.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3F978722C34BD87B608F089 /* Desktop.swift */; };
+		40FD94FD17841D646BF73FD4 /* Orbit.icon in Resources */ = {isa = PBXBuildFile; fileRef = D6840C45861DD771526FFCB3 /* Orbit.icon */; };
 		41C90013817DE0387731E2F2 /* DownloadFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55450FB647FE041848017680 /* DownloadFiles.swift */; };
 		434E4F8B26C0AFAC8F303F59 /* OrbitMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC89BD12738BB90750136D78 /* OrbitMotion.swift */; };
 		44808B836F708D0674FBC930 /* Model.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7953E49FB65701E58AF712FE /* Model.swift */; };
@@ -129,6 +130,7 @@
 		D30E520BCF0F4135A34B2EAD /* AudioController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioController.swift; sourceTree = "<group>"; };
 		D41830E76621BA1647A8C8FD /* DownloadManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadManager.swift; sourceTree = "<group>"; };
 		D59BFCC61C900FB73B2D064B /* SlideEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlideEngine.swift; sourceTree = "<group>"; };
+		D6840C45861DD771526FFCB3 /* Orbit.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = Orbit.icon; sourceTree = "<group>"; };
 		DF106E0C9532EF6B71B623BA /* Licenses */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Licenses; path = Resources/Licenses; sourceTree = SOURCE_ROOT; };
 		E2688D5983364BF1AC834B05 /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
 		E7D1FAFA11A91288D26AE2E9 /* NotchPanelController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchPanelController.swift; sourceTree = "<group>"; };
@@ -239,6 +241,7 @@
 			isa = PBXGroup;
 			children = (
 				A5B4B23C0EAADC09B98F34AF /* Assets.xcassets */,
+				D6840C45861DD771526FFCB3 /* Orbit.icon */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -404,6 +407,7 @@
 			files = (
 				4F9C0A7C1483EE8F99767EEF /* Assets.xcassets in Resources */,
 				5FA121B4AD1FBC56111C76CE /* Licenses in Resources */,
+				40FD94FD17841D646BF73FD4 /* Orbit.icon in Resources */,
 				4BAE6C3BA827DE9307230E70 /* Wallpapers in Resources */,
 				2D78D2F5B9334EBDD07D941D /* OrbitDrift.bundle in Resources */,
 			);
@@ -494,7 +498,7 @@
 		1C3F5A8A5772DFD0CD0785E5 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = Orbit;
 				CODE_SIGN_ENTITLEMENTS = Resources/Orbit.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
@@ -573,7 +577,7 @@
 		73F0DFF75D6E8A438E59D6FA /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = Orbit;
 				CODE_SIGN_ENTITLEMENTS = Resources/Orbit.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
