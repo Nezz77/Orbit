@@ -25,6 +25,7 @@ struct DownloadItem: Identifiable, Codable, Sendable {
     var savedFile: URL?
     var error: String?
     var hasResumeData = false
+    var video: Bool? // Optional for queues saved before video support.
 
     var fraction: Double? {
         guard let total, total > 0 else { return nil }
@@ -76,6 +77,7 @@ final class DownloadManager {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let storage: URL
     @ObservationIgnored private var started = false
+    @ObservationIgnored private var videos: [UUID: Process] = [:]
     @ObservationIgnored private var active: [Int: Transfer] = [:]
     @ObservationIgnored private lazy var session: URLSession = {
         let configuration = URLSessionConfiguration.default
@@ -130,7 +132,7 @@ final class DownloadManager {
             }
             if items[index].phase == .paused || items[index].phase == .failed {
                 items[index].hasResumeData = FileManager.default.fileExists(
-                    atPath: storage.appending(path: items[index].id.uuidString + ".resume").path
+                    atPath: storage.appending(path: items[index].id.uuidString + (items[index].video == true ? ".video" : ".resume")).path
                 )
             }
         }
@@ -174,7 +176,7 @@ final class DownloadManager {
     }
 
     @discardableResult
-    func add(_ text: String) -> Bool {
+    func add(_ text: String, asVideo: Bool = false) -> Bool {
         guard let source = DownloadFiles.validatedURL(text) else {
             entryError = DownloadFailure.invalidLink.localizedDescription
             return false
@@ -185,7 +187,9 @@ final class DownloadManager {
         }
         entryError = nil
         let initialName = DownloadFiles.filename(for: nil, source: source)
-        var item = DownloadItem(id: UUID(), source: source, folder: destinationFolder(for: initialName), name: initialName)
+        let video = asVideo || VideoDownload.recognizes(source)
+        var item = DownloadItem(id: UUID(), source: source, folder: destinationFolder(for: video ? "video.mp4" : initialName),
+                                name: video ? source.host ?? initialName : initialName, video: video)
         if !autoStart { item.phase = .paused }
         items.insert(item, at: 0)
         persist()
@@ -197,6 +201,13 @@ final class DownloadManager {
         guard let index = index(for: id) else { return }
         if items[index].phase == .queued {
             items[index].phase = .paused
+            persist()
+            return
+        }
+        if let process = videos[id], items[index].phase == .downloading {
+            items[index].phase = .pausing
+            rates.removeValue(forKey: id)
+            if process.isRunning { process.interrupt() }
             persist()
             return
         }
@@ -251,6 +262,7 @@ final class DownloadManager {
     func remove(_ id: UUID) {
         guard let index = index(for: id), !items[index].phase.isActive else { return }
         items.remove(at: index)
+        try? FileManager.default.removeItem(at: videoFolder(id))
         clearCheckpoint(id)
         if FileManager.default.fileExists(atPath: stagedFile(id).path) {
             // This file is private transfer staging. Completed downloads live in the chosen folder.
@@ -286,6 +298,10 @@ final class DownloadManager {
             return
         }
 
+        if item.video == true || VideoDownload.recognizes(item.source) {
+            launchVideo(index)
+            return
+        }
         let resume = try? Data(contentsOf: checkpoint(item.id))
         let task: URLSessionDownloadTask
         if let resume, !resume.isEmpty {
@@ -303,6 +319,54 @@ final class DownloadManager {
         )
         persist()
         task.resume()
+    }
+
+    private func videoFolder(_ id: UUID) -> URL { storage.appending(path: id.uuidString + ".video") }
+
+    func stopVideoProcesses() {
+        for process in videos.values where process.isRunning { process.interrupt() }
+    }
+
+    private func launchVideo(_ index: Int) {
+        let item = items[index]
+        let id = item.id
+        let directory = videoFolder(id)
+        let process = Process()
+        videos[id] = process
+        items[index].video = true
+        items[index].phase = .downloading
+        items[index].received = 0
+        items[index].total = nil
+        rates.removeValue(forKey: id)
+        persist()
+        Task {
+            do {
+                guard let current = self.index(for: id), items[current].phase != .pausing else { throw CancellationError() }
+                let output = try await VideoDownload.run(process, source: item.source, directory: directory,
+                                                         timeout: timeoutSeconds) { bytes, total, speed in
+                    guard let row = self.index(for: id), self.items[row].phase == .downloading else { return }
+                    self.items[row].received = bytes
+                    self.items[row].total = total
+                    self.rates[id] = speed
+                }
+                videos[id] = nil
+                guard let row = self.index(for: id) else { return }
+                try FileManager.default.moveItem(at: output.file, to: stagedFile(id))
+                try? FileManager.default.removeItem(at: directory)
+                items[row].name = output.name
+                completeStaged(items[row], bytes: output.bytes, taskID: nil)
+            } catch {
+                videos[id] = nil
+                rates[id] = nil
+                guard let row = self.index(for: id) else { return }
+                let paused = items[row].phase == .pausing
+                items[row].phase = paused ? .paused : .failed
+                items[row].error = paused ? nil : error.localizedDescription
+                items[row].hasResumeData = FileManager.default.fileExists(atPath: directory.path)
+                persist()
+                schedule()
+            }
+        }
     }
 
     fileprivate func didWrite(task: URLSessionDownloadTask, received: Int64, expected: Int64) {
@@ -332,6 +396,16 @@ final class DownloadManager {
             guard let response = task.response as? HTTPURLResponse else { throw DownloadFailure.invalidResponse }
             guard (200..<300).contains(response.statusCode) else { throw DownloadFailure.httpStatus(response.statusCode) }
             guard response.statusCode != 206 || transfer.resumed else { throw DownloadFailure.invalidResponse }
+
+            if VideoDownload.needsExtraction(response, source: items[index].source) {
+                active[taskID] = nil
+                clearCheckpoint(transfer.id)
+                if useCategoryFolders && items[index].folder == folder {
+                    items[index].folder = destinationFolder(for: "video.mp4")
+                }
+                launchVideo(index)
+                return
+            }
 
             let stage = stagedFile(transfer.id)
             try FileManager.default.createDirectory(at: storage, withIntermediateDirectories: true)

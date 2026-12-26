@@ -11,7 +11,7 @@ enum DownloadFailure: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidLink: "Enter a direct HTTP or HTTPS file link."
+        case .invalidLink: "Enter an HTTP or HTTPS file or video link."
         case .duplicate: "That link is already in the queue."
         case .missingFolder: "The download folder is unavailable. Choose another folder for this transfer."
         case .invalidResponse: "The server’s response didn’t contain a complete file."
@@ -35,6 +35,10 @@ enum DownloadFiles {
     static func filename(for response: URLResponse?, source: URL) -> String {
         // Like Prism, use the server's name before the URL and add an extension from the MIME type when useful.
         let rawName = response?.suggestedFilename ?? source.lastPathComponent
+        return safeName(rawName, mime: response?.mimeType)
+    }
+
+    static func safeName(_ rawName: String, mime: String? = nil) -> String {
         let safeScalars = rawName.unicodeScalars.map { scalar -> String in
             if CharacterSet.controlCharacters.contains(scalar)
                 || CharacterSet.illegalCharacters.contains(scalar)
@@ -48,7 +52,7 @@ enum DownloadFiles {
         let initial = safeScalars.joined().trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".")))
         var fullName = initial.isEmpty ? "download" : initial
         if (fullName as NSString).pathExtension.isEmpty,
-           let mime = response?.mimeType, mime != "application/octet-stream",
+           let mime, mime != "application/octet-stream",
            let suffix = UTType(mimeType: mime)?.preferredFilenameExtension {
             fullName += "." + suffix
         }

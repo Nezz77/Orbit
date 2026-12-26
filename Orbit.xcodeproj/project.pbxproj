@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		00E4D25C81FEA5929FBDF99A /* VideoDownload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AD216B426F9BA232B45BF94 /* VideoDownload.swift */; };
 		0106BFB7129C73549328B3C4 /* NotchShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BB1B62848F0D3794CD41A48 /* NotchShape.swift */; };
 		0E8DA4E124037DDEA9C196D6 /* TrackpadMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CCFCC389014FF18972C9B5D /* TrackpadMonitor.swift */; };
 		1104188CABAEB8A643B1D29E /* DownloadManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = D41830E76621BA1647A8C8FD /* DownloadManager.swift */; };
@@ -83,6 +84,7 @@
 		026C8DC46B778ED97533A9B0 /* PrompterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrompterView.swift; sourceTree = "<group>"; };
 		059E70E11FF0858579D881A0 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
 		06D0D642A3884B14B2E49826 /* VoiceActivityDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceActivityDetector.swift; sourceTree = "<group>"; };
+		0AD216B426F9BA232B45BF94 /* VideoDownload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoDownload.swift; sourceTree = "<group>"; };
 		0CCFCC389014FF18972C9B5D /* TrackpadMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackpadMonitor.swift; sourceTree = "<group>"; };
 		12A62E68F740DC285AAB65F5 /* GestureController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureController.swift; sourceTree = "<group>"; };
 		155472EEFFECA14AFF750A8E /* Styles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Styles.swift; sourceTree = "<group>"; };
@@ -320,6 +322,7 @@
 				55450FB647FE041848017680 /* DownloadFiles.swift */,
 				D41830E76621BA1647A8C8FD /* DownloadManager.swift */,
 				93151184CF4065A84F005CBA /* DownloadsView.swift */,
+				0AD216B426F9BA232B45BF94 /* VideoDownload.swift */,
 			);
 			path = Downloads;
 			sourceTree = "<group>";
@@ -467,6 +470,7 @@
 				133166D7ECBB471888EB33E4 /* Styles.swift in Sources */,
 				D48A83FA838A06753E6EF32C /* TouchInput.swift in Sources */,
 				0E8DA4E124037DDEA9C196D6 /* TrackpadMonitor.swift in Sources */,
+				00E4D25C81FEA5929FBDF99A /* VideoDownload.swift in Sources */,
 				FE1EC1F90861F53359E221FF /* VoiceActivityDetector.swift in Sources */,
 				642930F2C03928F796D9F4DC /* WindowView.swift in Sources */,
 				3B3EA9A38A2688FCFB7CF912 /* WorkspaceModel.swift in Sources */,
