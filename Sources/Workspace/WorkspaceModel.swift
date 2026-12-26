@@ -4,11 +4,11 @@ import ServiceManagement
 import SwiftUI
 
 enum WorkspacePage: String, CaseIterable, Identifiable {
-    case overview, teleprompter, notch, gestures, cleanup, downloads, settings
+    case overview, teleprompter, notch, gestures, cleanup, downloads, drift, settings
 
     var id: Self { self }
 
-    static let primary: [Self] = [.overview, .teleprompter, .notch, .gestures, .cleanup, .downloads]
+    static let primary: [Self] = [.overview, .teleprompter, .notch, .gestures, .cleanup, .downloads, .drift]
 
     var title: String {
         switch self {
@@ -18,6 +18,7 @@ enum WorkspacePage: String, CaseIterable, Identifiable {
         case .gestures: "Trackpad"
         case .cleanup: "Cleanup"
         case .downloads: "Downloads"
+        case .drift: "Drift"
         case .settings: "Settings"
         }
     }
@@ -30,6 +31,7 @@ enum WorkspacePage: String, CaseIterable, Identifiable {
         case .gestures: "hand.draw"
         case .cleanup: "sparkles"
         case .downloads: "arrow.down.to.line"
+        case .drift: "photo.on.rectangle.angled"
         case .settings: "gearshape"
         }
     }
@@ -41,6 +43,7 @@ enum WorkspacePage: String, CaseIterable, Identifiable {
         case .gestures: .orbitAmber
         case .cleanup: .orbitMint
         case .downloads: .orbitBlue
+        case .drift: .orbitAccent
         case .settings: .secondary
         }
     }
@@ -115,6 +118,7 @@ final class WorkspaceModel {
     let activity = NotchActivity()
     let gestures = GestureController()
     let cleanup = CleanupModel()
+    let drift = DriftModel()
     let downloads = DownloadManager()
     private let notchPanel = NotchPanelController()
 

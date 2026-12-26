@@ -46,6 +46,10 @@ private struct OrbitMenu: View {
         Button(workspace.notchEnabled ? "Hide Notch Panel" : "Show Notch Panel") {
             workspace.notchEnabled.toggle()
         }
+        DriftMenu(model: workspace.drift) {
+            openWindow(id: "workspace")
+            workspace.navigate(.drift)
+        }
         if workspace.prompter.isPresenting {
             Button(workspace.prompter.isPlaying ? "Pause Teleprompter" : "Resume Teleprompter") {
                 workspace.prompter.togglePlaying()

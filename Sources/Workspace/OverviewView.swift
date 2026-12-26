@@ -9,7 +9,7 @@ struct OverviewView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                Text("Orbit — Your 5-in-1 macOS Utility")
+                Text("Orbit — Your 6-in-1 macOS Utility")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.secondary)
                     .padding(.top, 2)
@@ -28,6 +28,8 @@ struct OverviewView: View {
                             downloadsCard
                         }
                         .frame(minHeight: 240)
+
+                        DriftCard(model: workspace.drift) { workspace.selected = .drift }
                     }
                 }
             }

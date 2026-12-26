@@ -40,16 +40,9 @@ struct WorkspaceShell: View {
                     .frame(height: 18)
                     .opacity(0.35)
 
-                HStack(spacing: 4) {
-                    ForEach(WorkspacePage.primary) { page in
-                        TopNavItem(
-                            title: page == .overview ? "Home" : page.title,
-                            icon: page == .overview ? "house.fill" : page.icon,
-                            selected: workspace.selected == page
-                        ) {
-                            workspace.selected = page
-                        }
-                    }
+                ViewThatFits(in: .horizontal) {
+                    navigationItems(compact: false).fixedSize()
+                    navigationItems(compact: true)
                 }
 
                 Divider()
@@ -96,6 +89,21 @@ struct WorkspaceShell: View {
         .frame(maxWidth: .infinity, alignment: .center)
     }
 
+    private func navigationItems(compact: Bool) -> some View {
+        HStack(spacing: 4) {
+            ForEach(WorkspacePage.primary) { page in
+                TopNavItem(
+                    title: page == .overview ? "Home" : page.title,
+                    icon: page == .overview ? "house.fill" : page.icon,
+                    selected: workspace.selected == page,
+                    compact: compact
+                ) {
+                    workspace.selected = page
+                }
+            }
+        }
+    }
+
     @ViewBuilder
     private var detail: some View {
         switch workspace.selected {
@@ -105,6 +113,7 @@ struct WorkspaceShell: View {
         case .gestures: GesturesView(controller: workspace.gestures)
         case .cleanup: CleanupView(model: workspace.cleanup)
         case .downloads: DownloadsView(manager: workspace.downloads)
+        case .drift: DriftWindowView(model: workspace.drift)
         case .settings: OrbitSettingsView(workspace: workspace)
         }
     }
@@ -114,6 +123,7 @@ private struct TopNavItem: View {
     let title: String
     let icon: String
     let selected: Bool
+    let compact: Bool
     let action: () -> Void
     @State private var hovering = false
 
@@ -122,8 +132,10 @@ private struct TopNavItem: View {
             HStack(spacing: 6) {
                 Image(systemName: icon)
                     .font(.system(size: 12, weight: .semibold))
-                Text(title)
-                    .font(.system(size: 12, weight: selected ? .semibold : .medium))
+                if !compact || selected {
+                    Text(title)
+                        .font(.system(size: 12, weight: selected ? .semibold : .medium))
+                }
             }
             .foregroundStyle(selected ? .white : .primary.opacity(0.82))
             .padding(.horizontal, 11)
@@ -138,6 +150,8 @@ private struct TopNavItem: View {
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)
+        .help(title)
+        .accessibilityLabel(title)
         .onHover { hovering = $0 }
         .accessibilityAddTraits(selected ? .isSelected : [])
     }

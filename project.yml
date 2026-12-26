@@ -16,6 +16,8 @@ targets:
     platform: macOS
     sources:
       - Sources
+      - path: Resources/Wallpapers
+        type: folder
       - path: Resources/Assets.xcassets
       - path: Resources/Licenses
         type: folder
@@ -27,4 +29,21 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CURRENT_PROJECT_VERSION: 1
         MARKETING_VERSION: '0.1.0'
+    dependencies:
+      - target: OrbitDrift
+        embed: true
+        link: false
     scheme: {}
+  OrbitDrift:
+    type: bundle
+    platform: macOS
+    sources:
+      - Sources/Drift/Shared
+      - ScreenSaver/DriftSaver.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nezz77.orbit.drift.saver
+        INFOPLIST_FILE: ScreenSaver/Saver.plist
+        EXECUTABLE_NAME: OrbitDriftSaver
+        WRAPPER_EXTENSION: saver
+        SKIP_INSTALL: YES
