@@ -197,6 +197,5 @@ struct WorkspaceScroll<Content: View>: View {
             .padding(.bottom, 30)
             .frame(maxWidth: .infinity)
         }
-        .scrollClipDisabled()
     }
 }

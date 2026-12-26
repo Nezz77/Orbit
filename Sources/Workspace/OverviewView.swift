@@ -39,7 +39,6 @@ struct OverviewView: View {
             .padding(.bottom, 24)
             .frame(maxWidth: .infinity)
         }
-        .scrollClipDisabled()
     }
 
     // MARK: - Teleprompter Card
