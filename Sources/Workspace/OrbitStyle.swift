@@ -1,6 +1,7 @@
 import SwiftUI
 
 extension Color {
+    static let ink = Color(red: 0.069, green: 0.071, blue: 0.085)
     static let orbitAccent = Color.adaptive(light: (0.34, 0.27, 0.82), dark: (0.68, 0.61, 1))
     static let orbitCyan = Color.adaptive(light: (0.00, 0.44, 0.51), dark: (0.37, 0.86, 0.93))
     static let orbitAmber = Color.adaptive(light: (0.55, 0.35, 0.02), dark: (1, 0.73, 0.43))
@@ -22,39 +23,9 @@ struct OrbitBackdrop: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let dark = scheme == .dark
-        ZStack {
-            (dark
-             ? LinearGradient(
-                colors: [
-                    Color(red: 0.08, green: 0.10, blue: 0.22),
-                    Color(red: 0.12, green: 0.11, blue: 0.27),
-                    Color(red: 0.07, green: 0.11, blue: 0.23)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-             )
-             : LinearGradient(
-                colors: [
-                    Color(red: 0.90, green: 0.92, blue: 0.98),
-                    Color(red: 0.94, green: 0.93, blue: 0.99),
-                    Color(red: 0.89, green: 0.94, blue: 0.98)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-             ))
-
-            RadialGradient(colors: [Color.orbitAccent.opacity(dark ? 0.34 : 0.18), .clear],
-                           center: .topTrailing, startRadius: 0, endRadius: 620)
-            RadialGradient(colors: [Color.orbitBlue.opacity(dark ? 0.26 : 0.15), .clear],
-                           center: .topLeading, startRadius: 0, endRadius: 560)
-            RadialGradient(colors: [Color.orbitCyan.opacity(dark ? 0.18 : 0.10), .clear],
-                           center: .bottomLeading, startRadius: 0, endRadius: 540)
-            RadialGradient(colors: [Color.orbitAmber.opacity(dark ? 0.10 : 0.06), .clear],
-                           center: .bottomTrailing, startRadius: 0, endRadius: 480)
-        }
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
+        (scheme == .dark ? Color.ink : Color(nsColor: .windowBackgroundColor))
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
     }
 }
 

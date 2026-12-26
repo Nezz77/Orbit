@@ -1,7 +1,6 @@
 import SwiftUI
 
 extension Color {
-    static let ink = Color(red: 0.069, green: 0.071, blue: 0.085)
     static let raised = Color.white.opacity(0.056)
     static let line = Color.white.opacity(0.092)
     static let soft = Color(red: 0.65, green: 0.65, blue: 0.70)

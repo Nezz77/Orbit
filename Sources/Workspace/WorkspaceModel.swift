@@ -253,7 +253,7 @@ final class WorkspaceModel {
     }
 
     init() {
-        appearance = OrbitAppearance(rawValue: UserDefaults.standard.string(forKey: "workspace.appearance") ?? "") ?? .system
+        appearance = OrbitAppearance(rawValue: UserDefaults.standard.string(forKey: "workspace.appearance") ?? "") ?? .dark
         notchEnabled = UserDefaults.standard.bool(forKey: "notch.enabled")
         notchOpensOnHover = UserDefaults.standard.object(forKey: "notch.opensOnHover") as? Bool ?? true
         notchHoverDelay = min(1, max(0, UserDefaults.standard.object(forKey: "notch.hoverDelay") as? Double ?? 0.12))
