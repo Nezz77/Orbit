@@ -2,14 +2,18 @@ name: Orbit
 options:
   deploymentTarget:
     macOS: '26.0'
+configFiles:
+  Debug: Config/Debug.xcconfig
 settings:
   base:
     SWIFT_VERSION: '5.0'
     SWIFT_STRICT_CONCURRENCY: minimal
-    CODE_SIGN_STYLE: Manual
-    CODE_SIGN_IDENTITY: '-'
     ENABLE_HARDENED_RUNTIME: YES
     ENABLE_APP_SANDBOX: NO
+  configs:
+    Release:
+      CODE_SIGN_STYLE: Manual
+      CODE_SIGN_IDENTITY: '-'
 targets:
   Orbit:
     type: application

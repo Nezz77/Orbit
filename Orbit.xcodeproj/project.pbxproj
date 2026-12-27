@@ -113,6 +113,7 @@
 		660FE36CA736CDF9EBB0AA0C /* SegmentWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SegmentWriter.swift; sourceTree = "<group>"; };
 		6634FE9684DB3372158FFD2C /* PromptSpeech.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptSpeech.swift; sourceTree = "<group>"; };
 		667F1410EB28853668D5AF32 /* BrightnessController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrightnessController.swift; sourceTree = "<group>"; };
+		6FF7335BD73C6D34A14DA110 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		71BD9C4890DA63A4D971E4B5 /* PrompterModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrompterModel.swift; sourceTree = "<group>"; };
 		794BE1B2251D1C196B51A861 /* AccessibilityPermission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityPermission.swift; sourceTree = "<group>"; };
 		7953E49FB65701E58AF712FE /* Model.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Model.swift; sourceTree = "<group>"; };
@@ -231,6 +232,14 @@
 			path = Gestures;
 			sourceTree = "<group>";
 		};
+		814D9411DD4586AA61C12208 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				6FF7335BD73C6D34A14DA110 /* Debug.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
 		87C0DE9EB04DFAC7FFBE37B2 /* Workspace */ = {
 			isa = PBXGroup;
 			children = (
@@ -278,6 +287,7 @@
 			children = (
 				DF106E0C9532EF6B71B623BA /* Licenses */,
 				9CC26ACABA848A6F74095EAD /* Wallpapers */,
+				814D9411DD4586AA61C12208 /* Config */,
 				B6871FA730657E0F618EBA65 /* Resources */,
 				DC594C14B57F0CCB6FDC425A /* ScreenSaver */,
 				D0DC853F0023AB4D57FBEFC2 /* Sources */,
@@ -664,6 +674,7 @@
 		};
 		FBFF5D8A6298BD9025349208 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 6FF7335BD73C6D34A14DA110 /* Debug.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -695,8 +706,6 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
-				CODE_SIGN_IDENTITY = "-";
-				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_APP_SANDBOX = NO;

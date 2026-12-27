@@ -1,0 +1,5 @@
+// Keep fresh checkouts runnable without a developer account. A local override
+// applies to both Orbit and its embedded screen saver, even after XcodeGen.
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+#include? "Signing.local.xcconfig"

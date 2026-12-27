@@ -5,3 +5,4 @@ dist/
 artifacts/
 *.xcuserstate
 xcuserdata/
+Config/Signing.local.xcconfig

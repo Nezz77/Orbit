@@ -200,6 +200,19 @@ open DerivedData/Build/Products/Release/Orbit.app
 
 In Xcode, open `Orbit.xcodeproj`, select **Orbit → My Mac** and choose **Product → Run**. The project is checked in. If you change [project.yml](project.yml) or add source files, regenerate it with `xcodegen generate` after installing XcodeGen via Homebrew.
 
+### Optional Apple development signing
+
+The default Debug build uses ad hoc signing. If the macOS console shows `com.apple.linkd.autoShortcut` error 4097 and the corresponding `linkd` entry says it could not obtain Orbit’s team ID, macOS rejected the build during automatic App Intents registration. Orbit's trackpad input works independently of that registration.
+
+To use team signing, set up an **Apple Development** certificate in Xcode for your Apple account. In `Config/Signing.local.xcconfig`, set `DEVELOPMENT_TEAM` to your Apple team ID and add both lines below.
+
+```xcconfig
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = Apple Development
+```
+
+Build and run the Debug scheme again. This local file is ignored by Git and applies to both targets. Release builds keep their existing signing settings.
+
 ### Source map
 
 | Path | Responsibility |
