@@ -37,8 +37,14 @@ struct DownloadItem: Identifiable, Codable, Sendable {
 final class DownloadManager {
     private(set) var items: [DownloadItem]
     private(set) var rates: [UUID: Int64] = [:]
+    private(set) var connections: [UUID: Int] = [:]
     private(set) var persistenceError: String?
     var entryError: String?
+
+    static let connectionChoices = [1, 2, 4, 8, 16, 32]
+    var connectionsPerFile: Int {
+        didSet { defaults.set(connectionsPerFile, forKey: "downloads.connectionsPerFile") }
+    }
 
     var maxConcurrent: Int {
         didSet {
@@ -78,6 +84,7 @@ final class DownloadManager {
     @ObservationIgnored private let storage: URL
     @ObservationIgnored private var started = false
     @ObservationIgnored private var videos: [UUID: Process] = [:]
+    @ObservationIgnored private var segmented: [UUID: PrismTransfer] = [:]
     @ObservationIgnored private var active: [Int: Transfer] = [:]
     @ObservationIgnored private lazy var session: URLSession = {
         let configuration = URLSessionConfiguration.default
@@ -108,6 +115,8 @@ final class DownloadManager {
             folder = URL.downloadsDirectory
         }
         maxConcurrent = min(5, max(1, defaults.object(forKey: "downloads.parallel") as? Int ?? 3))
+        let connections = defaults.integer(forKey: "downloads.connectionsPerFile")
+        connectionsPerFile = Self.connectionChoices.contains(connections) ? connections : 8
         soundOnComplete = defaults.object(forKey: "downloads.soundOnComplete") as? Bool ?? true
         autoStart = defaults.object(forKey: "downloads.autoStart") as? Bool ?? true
         useCategoryFolders = defaults.bool(forKey: "downloads.useCategoryFolders")
@@ -134,6 +143,7 @@ final class DownloadManager {
                 items[index].hasResumeData = FileManager.default.fileExists(
                     atPath: storage.appending(path: items[index].id.uuidString + (items[index].video == true ? ".video" : ".resume")).path
                 )
+                if items[index].video != true && !items[index].hasResumeData { restoreSegments(index) }
             }
         }
     }
@@ -204,6 +214,13 @@ final class DownloadManager {
             persist()
             return
         }
+        if let transfer = segmented[id], items[index].phase == .downloading {
+            items[index].phase = .pausing
+            rates[id] = nil
+            transfer.pause()
+            persist()
+            return
+        }
         if let process = videos[id], items[index].phase == .downloading {
             items[index].phase = .pausing
             rates.removeValue(forKey: id)
@@ -263,6 +280,7 @@ final class DownloadManager {
         guard let index = index(for: id), !items[index].phase.isActive else { return }
         items.remove(at: index)
         try? FileManager.default.removeItem(at: videoFolder(id))
+        PrismFiles(storage: storage, id: id).discard()
         clearCheckpoint(id)
         if FileManager.default.fileExists(atPath: stagedFile(id).path) {
             // This file is private transfer staging. Completed downloads live in the chosen folder.
@@ -273,7 +291,7 @@ final class DownloadManager {
 
     private func schedule() {
         var availableSlots = maxConcurrent - activeCount
-        guard availableSlots > 0 else { return }
+        guard started, availableSlots > 0 else { return }
 
         // Rows show newest first, while transfers start in the order they were queued.
         for index in items.indices.reversed() where items[index].phase == .queued {
@@ -303,6 +321,74 @@ final class DownloadManager {
             return
         }
         let resume = try? Data(contentsOf: checkpoint(item.id))
+        // Existing URLSession checkpoints still belong to the original download task.
+        if let resume, !resume.isEmpty {
+            launchSingle(index, resume: resume)
+        } else if connectionsPerFile > 1 || item.hasResumeData {
+            let id = item.id
+            let transfer = PrismTransfer(source: item.source, files: PrismFiles(storage: storage, id: id),
+                                         connections: connectionsPerFile, timeout: timeoutSeconds) { [weak self] event in
+                self?.receive(event, for: id)
+            }
+            segmented[id] = transfer
+            items[index].phase = .downloading
+            persist()
+            transfer.start()
+        } else {
+            launchSingle(index)
+        }
+    }
+
+    private func restoreSegments(_ index: Int) {
+        let item = items[index]
+        let files = PrismFiles(storage: storage, id: item.id)
+        guard let (saved, table) = files.restore(source: item.source) else { return }
+        items[index].name = saved.name
+        items[index].total = saved.total
+        items[index].received = table.written
+        items[index].hasResumeData = true
+    }
+
+    private func receive(_ event: PrismTransfer.Event, for id: UUID) {
+        guard segmented[id] != nil, let index = index(for: id) else { return }
+        if case let .progress(name, bytes, total, speed, count) = event {
+            guard items[index].phase == .downloading else { return }
+            items[index].name = name
+            items[index].received = bytes
+            items[index].total = total
+            rates[id] = speed
+            connections[id] = count
+            return
+        }
+        segmented[id] = nil
+        connections[id] = nil
+        rates[id] = nil
+        items[index].hasResumeData = false
+        let pausing = items[index].phase == .pausing
+        switch event {
+        case .completed(let name, let bytes):
+            items[index].name = name
+            completeStaged(items[index], bytes: bytes, taskID: nil)
+        case .singleStream where !pausing:
+            launchSingle(index)
+        case .video where !pausing:
+            switchToVideo(index)
+        case .progress: break
+        default:
+            if case let .failed(message) = event {
+                items[index].phase = .failed
+                items[index].error = message
+            } else {
+                items[index].phase = .paused
+            }
+            restoreSegments(index)
+            persist()
+            schedule()
+        }
+    }
+
+    private func launchSingle(_ index: Int, resume: Data? = nil) {
+        let item = items[index]
         let task: URLSessionDownloadTask
         if let resume, !resume.isEmpty {
             task = session.downloadTask(withResumeData: resume)
@@ -323,8 +409,24 @@ final class DownloadManager {
 
     private func videoFolder(_ id: UUID) -> URL { storage.appending(path: id.uuidString + ".video") }
 
-    func stopVideoProcesses() {
+    func prepareForTermination() {
+        started = false
         for process in videos.values where process.isRunning { process.interrupt() }
+        // macOS is about to stop the main run loop. Flush each writer on its
+        // own queue, with a bounded wait in case a storage device is unresponsive.
+        let group = DispatchGroup()
+        for transfer in segmented.values {
+            group.enter()
+            transfer.pause { group.leave() }
+        }
+        _ = group.wait(timeout: .now() + 1)
+    }
+
+    private func switchToVideo(_ index: Int) {
+        if useCategoryFolders && items[index].folder == folder {
+            items[index].folder = destinationFolder(for: "video.mp4")
+        }
+        launchVideo(index)
     }
 
     private func launchVideo(_ index: Int) {
@@ -400,10 +502,7 @@ final class DownloadManager {
             if VideoDownload.needsExtraction(response, source: items[index].source) {
                 active[taskID] = nil
                 clearCheckpoint(transfer.id)
-                if useCategoryFolders && items[index].folder == folder {
-                    items[index].folder = destinationFolder(for: "video.mp4")
-                }
-                launchVideo(index)
+                switchToVideo(index)
                 return
             }
 

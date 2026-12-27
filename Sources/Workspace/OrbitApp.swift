@@ -9,7 +9,7 @@ struct OrbitApp: App {
         Window("Orbit", id: "workspace") {
             WorkspaceShell(workspace: workspace)
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
-                    workspace.downloads.stopVideoProcesses()
+                    workspace.downloads.prepareForTermination()
                 }
                 .preferredColorScheme(workspace.appearance.colorScheme)
                 .tint(.orbitAccent)

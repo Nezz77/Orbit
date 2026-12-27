@@ -15,6 +15,7 @@ import Foundation
         }
         precondition(!VideoDownload.recognizes(URL(string: "https://notyoutube.com/test")!))
         let base = CommandLine.arguments[1]
+        try await testSegments(base: base, directory: dir, defaults: defaults)
         let manager = DownloadManager(storage: dir, defaults: defaults)
         manager.folder = dir
         manager.maxConcurrent = 2

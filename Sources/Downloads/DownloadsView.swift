@@ -64,8 +64,27 @@ struct DownloadsView: View {
                         Spacer()
                         Toggle("Sound on complete", isOn: $manager.soundOnComplete)
                             .toggleStyle(OrbitSwitch())
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                    HStack(spacing: 16) {
                         Picker("Concurrent transfers", selection: $manager.maxConcurrent) {
                             ForEach(1...5, id: \.self) { Text("\($0)").tag($0) }
+                        }
+                        .fixedSize()
+                        Picker("Connections per file", selection: $manager.connectionsPerFile) {
+                            ForEach(DownloadManager.connectionChoices, id: \.self) { count in
+                                Text(count == 1 ? "1 (Single)" : "\(count)").tag(count)
+                            }
+                        }
+                        .fixedSize()
+                        .help("Maximum parallel requests for each new or resumed direct download. Servers without byte ranges use one stream.")
+                        Spacer()
+                        Picker("Timeout", selection: $manager.timeoutSeconds) {
+                            ForEach([15, 30, 60, 120], id: \.self) { secs in
+                                Text("\(secs)s").tag(secs)
+                            }
                         }
                         .fixedSize()
                     }
@@ -77,12 +96,6 @@ struct DownloadsView: View {
                         Toggle("Sort by type", isOn: $manager.useCategoryFolders)
                         Toggle("Prune deleted", isOn: $manager.removeDeletedFiles)
                         Spacer()
-                        Picker("Timeout", selection: $manager.timeoutSeconds) {
-                            ForEach([15, 30, 60, 120], id: \.self) { secs in
-                                Text("\(secs)s").tag(secs)
-                            }
-                        }
-                        .fixedSize()
                     }
                     .toggleStyle(OrbitSwitch())
                     .font(.caption)
@@ -245,8 +258,10 @@ private struct DownloadRow: View {
         case .downloading:
             if item.video == true && item.received == 0 { return "Finding video on " + (item.source.host ?? "website") + "…" }
             let speed = manager.rates[item.id].map { " · " + ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) + "/s" } ?? ""
+            let count = manager.connections[item.id] ?? 1
+            let parallel = count > 1 ? " · \(count) ranges" : ""
             if let total = item.total {
-                return size + " of " + ByteCountFormatter.string(fromByteCount: total, countStyle: .file) + speed
+                return size + " of " + ByteCountFormatter.string(fromByteCount: total, countStyle: .file) + speed + parallel
             }
             return size + speed
         case .completed: return "Completed · \(size)"
