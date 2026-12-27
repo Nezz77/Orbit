@@ -32,12 +32,18 @@ struct GesturesView: View {
                     HStack {
                         OrbitSectionTitle(title: "Edge controls")
                         Spacer()
+                        if controller.enabled && controller.isRunning {
+                            Label(controller.activeSlide?.label ?? (controller.hasReceivedTouch ? "Touch detected" : "Waiting for touch"),
+                                  systemImage: controller.hasReceivedTouch ? "checkmark.circle.fill" : "hand.point.up.left")
+                                .font(.caption)
+                                .foregroundStyle(controller.hasReceivedTouch ? Color.orbitMint : .secondary)
+                            Button("Reconnect") { controller.startTrackpadIfEnabled() }
+                                .buttonStyle(.glass)
+                        }
                         Button("Swap Sides", systemImage: "arrow.left.arrow.right") { controller.swapped.toggle() }
                             .buttonStyle(.glass)
                     }
-                    TrackpadIllustration(left: controller.left, right: controller.right, bottomOnly: controller.bottomOnly,
-                                         mediaEnabled: controller.mediaStrip, enabled: controller.isRunning)
-                        .frame(height: 160)
+                    TrackpadIllustration(controller: controller)
                     HStack(spacing: 24) {
                         levelControl(controller.left)
                         levelControl(controller.right)
@@ -79,7 +85,7 @@ struct GesturesView: View {
                             Toggle("Bottom edge media controls", isOn: $controller.mediaStrip)
                             if controller.mediaStrip {
                                 Toggle("Reverse media strip direction", isOn: $controller.mediaStripReverse)
-                                Toggle("Tap bottom edge to play/pause", isOn: $controller.tapToPlay)
+                                Toggle("Double-tap bottom edge to play/pause", isOn: $controller.tapToPlay)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -124,66 +130,148 @@ struct GesturesView: View {
 }
 
 private struct TrackpadIllustration: View {
-    let left: EdgeAction
-    let right: EdgeAction
-    let bottomOnly: Bool
-    let mediaEnabled: Bool
-    let enabled: Bool
+    let controller: GestureController
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var started = Date()
+    @State private var pausedAt: Date?
+
+    private enum Step { case left, right, mute, media, play }
+
+    private var steps: [Step] {
+        var sequence: [Step] = [.left, .right]
+        if controller.quickMute { sequence.append(.mute) }
+        if controller.mediaStrip {
+            sequence.append(.media)
+            if controller.tapToPlay { sequence.append(.play) }
+        }
+        return sequence
+    }
 
     var body: some View {
-        HStack(spacing: 22) {
-            edgeLabel("Left edge", action: left)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-            GeometryReader { proxy in
-                let height = proxy.size.height
-                ZStack {
-                    RoundedRectangle(cornerRadius: 20)
-                        .fill(.primary.opacity(0.05))
-                        .strokeBorder(.primary.opacity(0.14), lineWidth: 1)
-                    HStack {
-                        edgeBand(left, height: bottomOnly ? height * 0.24 : height - 14)
-                        Spacer()
-                        edgeBand(right, height: bottomOnly ? height * 0.24 : height - 14)
-                    }
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                    .padding(7)
-                    if mediaEnabled {
-                        Image(systemName: "playpause.fill")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(Color.orbitAccent)
-                            .frame(width: 75, height: 20)
-                            .background(Color.orbitAccent.opacity(0.15), in: .capsule)
-                            .frame(maxHeight: .infinity, alignment: .bottom)
-                            .padding(.bottom, 8)
-                    }
-                    Image(systemName: "hand.draw")
-                        .font(.system(size: 25, weight: .light))
-                        .foregroundStyle(.tertiary)
+        VStack(spacing: 10) {
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || pausedAt != nil)) { context in
+                let time = max(0, (pausedAt ?? context.date).timeIntervalSince(started)) / 3.6
+                let step = reduceMotion ? .left : steps[Int(time) % steps.count]
+                let phase = time.truncatingRemainder(dividingBy: 1)
+                let progress = (1 - cos(2 * .pi * phase)) / 2
+                HStack(spacing: 20) {
+                    legend(.left, action: controller.left, active: step == .left)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    pad(step, progress: progress, phase: phase)
+                    legend(.right, action: controller.right, active: step == .right)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .frame(maxWidth: 235)
-            edgeLabel("Right edge", action: right)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityHidden(true)
+            HStack(spacing: 10) {
+                if !reduceMotion {
+                    Button {
+                        if let pause = pausedAt {
+                            started.addTimeInterval(Date().timeIntervalSince(pause))
+                            pausedAt = nil
+                        } else {
+                            pausedAt = Date()
+                        }
+                    } label: {
+                        Label(pausedAt == nil ? "Pause demo" : "Resume demo",
+                              systemImage: pausedAt == nil ? "pause.fill" : "play.fill")
+                    }
+                    .buttonStyle(.glass)
+                    .controlSize(.small)
+                }
+                Text(controller.bottomOnly ? "Start in the bottom quarter of either side." : "Start inside a colored edge.")
+                    .foregroundStyle(.secondary)
+            }
+            .font(.caption)
         }
-        .accessibilityHidden(true)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Left edge controls \(controller.left.label). Right edge controls \(controller.right.label). Slide \(controller.flipVerticalEdges ? "down" : "up") to increase.")
     }
 
-    private func edgeLabel(_ side: String, action: EdgeAction) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(side).font(.caption).foregroundStyle(.secondary)
-            Text(action.label)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(action == .brightness ? Color.orbitAmber : Color.orbitBlue)
+    private func legend(_ edge: Edge, action: EdgeAction, active: Bool) -> some View {
+        let tint: Color = action == .brightness ? .orbitAmber : .orbitBlue
+        return VStack(alignment: edge == .left ? .trailing : .leading, spacing: 6) {
+            Text(edge.label).font(.caption).foregroundStyle(.secondary)
+            Label(action.label, systemImage: action.symbolName)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(tint)
+            Text(controller.flipVerticalEdges ? "↓ Increase   ↑ Decrease" : "↑ Increase   ↓ Decrease")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Capsule().fill(tint.opacity(active && !reduceMotion ? 1 : 0.16))
+                .frame(width: 36, height: 3)
         }
     }
 
-    private func edgeBand(_ edge: EdgeAction, height: CGFloat) -> some View {
-        let color = edge == .brightness ? Color.orbitAmber : .orbitBlue
-        return Image(systemName: "arrow.up.arrow.down")
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(color)
-            .frame(width: 33, height: height)
-            .background(color.opacity(enabled ? 0.22 : 0.11), in: RoundedRectangle(cornerRadius: 13))
+    private func pad(_ step: Step, progress: Double, phase: Double) -> some View {
+        let width = 252.0, height = 154.0
+        let band = width * controller.edgeWidth
+        let length = controller.bottomOnly ? height / 4 : height
+        let left = step == .left
+        let action = left ? controller.left : controller.right
+        let tint: Color = action == .brightness ? .orbitAmber : .orbitBlue
+        let tap = step == .mute || step == .play
+        let key = controller.modifier == .none ? "One finger" : "Hold " + controller.modifier.label
+        return ZStack {
+            RoundedRectangle(cornerRadius: 20).fill(.primary.opacity(0.045))
+            HStack(spacing: 0) {
+                ForEach([Edge.left, .right], id: \.self) { side in
+                    let target = side == .left ? controller.left : controller.right
+                    let color: Color = target == .brightness ? .orbitAmber : .orbitBlue
+                    if side == .right { Spacer() }
+                    RoundedRectangle(cornerRadius: 14)
+                        .fill(color.opacity(0.17))
+                        .overlay {
+                            Image(systemName: "arrow.up.arrow.down")
+                                .font(.caption.bold()).foregroundStyle(color)
+                        }
+                        .frame(width: band - 6, height: length - 6)
+                }
+            }
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            .padding(3)
+            if controller.mediaStrip {
+                Capsule().fill(Color.orbitAccent.opacity(0.26))
+                    .frame(width: width - 2 * band - 10, height: 12)
+                    .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 7)
+            }
+            VStack(spacing: 6) {
+                Text(key).font(.system(size: 11, weight: .bold))
+                    .padding(.horizontal, 9).padding(.vertical, 4)
+                    .background(.primary.opacity(0.09), in: .capsule)
+                if reduceMotion {
+                    Text("Slide vertically")
+                } else if tap {
+                    Text(step == .mute ? "Tap twice to mute" : "Tap twice to play/pause")
+                } else if step == .media {
+                    let next = (phase < 0.5) == controller.mediaStripReverse
+                    Text((phase < 0.5 ? "→ " : "← ") + (next ? "Next" : "Previous"))
+                } else {
+                    Text(phase < 0.5 ? "↑ Slide up" : "↓ Slide down").foregroundStyle(tint)
+                }
+            }
+            .font(.system(size: 11, weight: .medium))
+            if !reduceMotion {
+                let x = step == .mute ? width - 19 : step == .play ? width / 2 :
+                    step == .media ? width * (0.34 + progress * 0.32) : left ? band / 2 : width - band / 2
+                let y = step == .mute ? 18 : step == .play || step == .media ? height - 13 :
+                    height - 9 - (length - 18) * progress
+                // Two distinct contacts 250 ms apart, inside the engine’s double-tap window.
+                let seconds = (phase * 3.6).truncatingRemainder(dividingBy: 1.8)
+                let distance = min(abs(seconds - 0.45), abs(seconds - 0.70))
+                let pulse = tap ? max(0, 1 - distance / 0.11) : 0
+                let color: Color = step == .left || step == .right ? tint : .orbitAccent
+                ZStack {
+                    Circle().fill(color.opacity(0.28)).frame(width: 29, height: 29).scaleEffect(1 + pulse * 0.4)
+                    Circle().fill(color).stroke(.white, lineWidth: 2)
+                        .frame(width: 15, height: 15).scaleEffect(1 - pulse * 0.25)
+                }
+                .position(x: x, y: y)
+            }
+        }
+        .frame(width: width, height: height)
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(.primary.opacity(0.18)))
     }
 }
 

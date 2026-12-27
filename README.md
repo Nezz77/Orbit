@@ -69,9 +69,13 @@ Use **Notch Tabs** to hide tools you seldom use. Clipboard capture starts off an
 2. Choose **Option** (default), **Fn**, **Control** or **None** as the activation key.
 3. Hold the selected key and slide one finger vertically along the left edge for brightness or the right edge for volume. With **None**, slide without a key. **Swap Sides** reverses the assignments.
 
+The animated guide follows your activation key, edge width, side assignments and direction. Use **Pause demo** to inspect a position. With Reduce Motion enabled, the arrows remain visible without animation. The demo does not change system levels.
+
+When **Bottom quarter only** is enabled, start in the lower quarter of a side. In a corner shared with the media strip, move vertically to adjust a level or horizontally to change tracks. Hold the activation key before touching down.
+
 Adjust the edge width and sensitivity, limit activation to the bottom quarter, reverse vertical motion, freeze the pointer during slides or enable quarter steps. For fine control, hold **Shift + Option** while satisfying your chosen activation key. The on-screen level indicator and haptic strength are configurable.
 
-Optional gestures include a top-right double tap to mute and a bottom media strip. Reverse the strip direction or enable a bottom-edge tap for play/pause. Media keys require Accessibility access. Hardware support varies by trackpad and display.
+Optional gestures include a top-right double tap to mute and a bottom media strip. Reverse the strip direction or enable a bottom-edge double tap for play/pause. Media keys require Accessibility access. Hardware support varies by trackpad and display.
 
 ## Cleanup
 
@@ -154,7 +158,7 @@ Treat the script, quick note and download history as private. URLs can include t
 | --- | --- |
 | Orbit is running but its window is missing | Select **Open Orbit** in the menu bar. Check **Hide Dock icon** in Settings. |
 | Follow Speech will not start | Check both voice permissions and try a supported on-device language. Auto-scroll works without speech recognition. |
-| Edge slides do nothing | Check the activation key, bottom-quarter setting and edge width. Use **Try Again** if trackpad monitoring failed. |
+| Edge slides do nothing | Check **Edge gestures** and touch the pad. If **Waiting for touch** persists, choose **Reconnect** or **Try Again**. If **Touch detected** appears, check the activation key, bottom-quarter setting and edge width. |
 | Media buttons do nothing | Use **Allow Accessibility** in Orbit and check the app’s entry in macOS Accessibility settings. |
 | A site changes or the video extractor fails | Run `brew upgrade yt-dlp`, retry the public video URL and check the row’s error. Try Video page for embedded players. |
 | A download stalls or fails to save | Increase the timeout, lower concurrency or select an accessible destination on the affected row. |
@@ -187,7 +191,9 @@ In Xcode, open `Orbit.xcodeproj`, select **Orbit → My Mac** and choose **Produ
 
 ### Tests
 
-Run these from the repository root. The download test uses Python 3, the video tools above and a temporary localhost server with the bundled Moonrise clip. It checks queue limits, duplicate handling, pause/resume, file contents, unsupported pages and HLS assembly. It does not contact social platforms.
+Run these from the repository root. Run `Scripts/test-gestures.sh` to exercise the gesture recognizer in both unoptimized and optimized builds using synthetic contact frames. Check actual hardware separately with the Trackpad page’s touch indicator.
+
+The download test uses Python 3, the video tools above and a temporary localhost server with the bundled Moonrise clip. It checks queue limits, duplicate handling, pause/resume, file contents, unsupported pages and HLS assembly. It does not contact social platforms.
 
 ```sh
 Scripts/test-downloads.sh
