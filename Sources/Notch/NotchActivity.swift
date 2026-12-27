@@ -126,10 +126,12 @@ final class NotchActivity {
             let g = Int((srgb.greenComponent * 255).rounded())
             let b = Int((srgb.blueComponent * 255).rounded())
             let hex = String(format: "#%02X%02X%02X", r, g, b)
-            self.pickedColorHex = hex
-            let board = NSPasteboard.general
-            board.clearContents()
-            board.setString(hex, forType: .string)
+            Task { @MainActor in
+                self.pickedColorHex = hex
+                let board = NSPasteboard.general
+                board.clearContents()
+                board.setString(hex, forType: .string)
+            }
         }
     }
 
