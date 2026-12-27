@@ -2,6 +2,24 @@ import AppKit
 import Observation
 import SwiftUI
 
+extension NSScreen {
+    static var orbitNotchedScreen: NSScreen? {
+        screens.first { $0.safeAreaInsets.top > 0 }
+    }
+}
+
+extension NotchGeometry {
+    @MainActor
+    init(screen: NSScreen, expandedWidth: CGFloat = 640, expandedHeight: CGFloat = 200, minimalistic: Bool = false) {
+        self.init(
+            displayFrame: screen.frame, safeTop: screen.safeAreaInsets.top,
+            leftAreaWidth: screen.auxiliaryTopLeftArea?.width,
+            rightAreaWidth: screen.auxiliaryTopRightArea?.width,
+            expandedWidth: expandedWidth, expandedHeight: expandedHeight, minimalistic: minimalistic
+        )
+    }
+}
+
 @MainActor @Observable
 final class NotchPresentation {
     var geometry: NotchGeometry
@@ -100,14 +118,12 @@ final class NotchPanelController {
     }
 
     private func position() {
-        guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main else {
+        guard let screen = NSScreen.orbitNotchedScreen ?? NSScreen.main else {
             dismissPanel()
             return
         }
         let geometry = NotchGeometry(
-            displayFrame: screen.frame, safeTop: screen.safeAreaInsets.top,
-            leftAreaWidth: screen.auxiliaryTopLeftArea?.width,
-            rightAreaWidth: screen.auxiliaryTopRightArea?.width,
+            screen: screen,
             expandedWidth: expandedWidth,
             expandedHeight: expandedHeight,
             minimalistic: minimalistic

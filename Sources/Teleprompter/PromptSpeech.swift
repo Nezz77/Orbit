@@ -2,7 +2,21 @@ import AVFoundation
 import Speech
 
 @MainActor
-final class PromptSpeech {
+protocol PromptSpeechInput: AnyObject {
+    func start(
+        tracksWords: Bool,
+        locale: Locale,
+        vocabulary: [String],
+        receiveLevel: @escaping (Double) -> Void,
+        receiveWords: @escaping (String) -> Void,
+        recognitionReset: @escaping () -> Void,
+        failed: @escaping (Error) -> Void
+    ) async throws
+    func stop()
+}
+
+@MainActor
+final class PromptSpeech: PromptSpeechInput {
     private var audioEngine: AVAudioEngine?
     private var recognizer: SFSpeechRecognizer?
     private var task: SFSpeechRecognitionTask?
@@ -13,6 +27,7 @@ final class PromptSpeech {
     func start(
         tracksWords: Bool,
         locale: Locale,
+        vocabulary: [String],
         receiveLevel: @escaping (Double) -> Void,
         receiveWords: @escaping (String) -> Void,
         recognitionReset: @escaping () -> Void,
@@ -45,7 +60,7 @@ final class PromptSpeech {
         recognizer = speechRecognizer
         if let speechRecognizer {
             beginRecognition(
-                using: speechRecognizer, receiveWords: receiveWords, recognitionReset: recognitionReset, failed: failed
+                using: speechRecognizer, vocabulary: vocabulary, receiveWords: receiveWords, recognitionReset: recognitionReset, failed: failed
             )
         }
 
@@ -91,6 +106,7 @@ final class PromptSpeech {
 
     private func beginRecognition(
         using recognizer: SFSpeechRecognizer,
+        vocabulary: [String],
         receiveWords: @escaping (String) -> Void,
         recognitionReset: @escaping () -> Void,
         failed: @escaping (Error) -> Void
@@ -100,6 +116,7 @@ final class PromptSpeech {
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.requiresOnDeviceRecognition = true
         request.shouldReportPartialResults = true
+        request.contextualStrings = vocabulary
         request.taskHint = .dictation
         input.replace(with: request)
         task = recognizer.recognitionTask(with: request) { [weak self] result, error in
@@ -112,7 +129,7 @@ final class PromptSpeech {
                 if final, let recognizer = self.recognizer {
                     recognitionReset()
                     self.beginRecognition(
-                        using: recognizer, receiveWords: receiveWords, recognitionReset: recognitionReset, failed: failed
+                        using: recognizer, vocabulary: vocabulary, receiveWords: receiveWords, recognitionReset: recognitionReset, failed: failed
                     )
                 } else if let error {
                     failed(error)

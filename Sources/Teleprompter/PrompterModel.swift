@@ -3,16 +3,25 @@ import Observation
 import SwiftUI
 
 enum PromptMode: String, CaseIterable, Identifiable {
+    case manual = "Manual"
     case classic = "Auto-scroll"
     case followSpeech = "Follow Speech"
     case voiceActivated = "Voice Activated"
 
     var id: Self { self }
+    var title: String {
+        switch self {
+        case .classic: "Fixed Speed"
+        case .followSpeech: "Follow Voice"
+        default: rawValue
+        }
+    }
 
     var detail: String {
         switch self {
+        case .manual: "Scroll by hand or choose Follow Voice or Auto-scroll to advance."
         case .classic: "Scroll at a steady pace."
-        case .followSpeech: "Highlight words as you read them with on-device speech recognition."
+        case .followSpeech: "Read at your own pace. Click any line in the overlay to follow from there."
         case .voiceActivated: "Scroll while you speak and pause when you stop."
         }
     }
@@ -80,6 +89,14 @@ enum PromptAlignment: String, CaseIterable, Identifiable {
         case .trailing: .trailing
         }
     }
+
+    var frameAlignment: Alignment {
+        switch self {
+        case .leading: .leading
+        case .center: .center
+        case .trailing: .trailing
+        }
+    }
 }
 
 enum PromptMirrorAxis: String, CaseIterable, Identifiable {
@@ -121,6 +138,29 @@ struct PromptLine: Identifiable {
     let id: Int
     let words: [String]
     var end: Int { id + words.count }
+
+    static func wrap(_ words: [String], width: CGFloat, font: NSFont) -> [PromptLine] {
+        guard width > 0, !words.isEmpty else { return [] }
+        let attributes: [NSAttributedString.Key: Any] = [.font: font]
+        let space = (" " as NSString).size(withAttributes: attributes).width
+        var widths: [String: CGFloat] = [:]
+        var result: [PromptLine] = []
+        var start = 0
+        var used: CGFloat = 0
+        for (index, word) in words.enumerated() {
+            let advance = widths[word] ?? (word as NSString).size(withAttributes: attributes).width
+            widths[word] = advance
+            // Keep word indices stable for speech and seeking, even for a very long word.
+            if index > start && ceil(used + space + advance) > width {
+                result.append(PromptLine(id: start, words: Array(words[start..<index])))
+                start = index
+                used = 0
+            }
+            used += (index > start ? space : 0) + advance
+        }
+        result.append(PromptLine(id: start, words: Array(words[start...])))
+        return result
+    }
 }
 
 @MainActor @Observable
@@ -132,15 +172,17 @@ final class PrompterModel {
         }
     }
 
-    var mode: PromptMode {
-        didSet { defaults.set(mode.rawValue, forKey: "prompter.mode") }
-    }
+    private(set) var mode: PromptMode
+    private var timedMode: PromptMode
+    var autoScrollEnabled: Bool { mode == .classic || mode == .voiceActivated }
+    var followsVoice: Bool { mode == .followSpeech }
     var placement: PromptPlacement {
         didSet { defaults.set(placement.rawValue, forKey: "prompter.placement") }
     }
     var wordsPerMinute: Double {
         didSet { defaults.set(wordsPerMinute, forKey: "prompter.speed") }
     }
+    static let fontSizeRange = 12.0...48.0
     var fontSize: Double {
         didSet { defaults.set(fontSize, forKey: "prompter.fontSize") }
     }
@@ -172,14 +214,26 @@ final class PrompterModel {
         didSet { defaults.set(cueBrightness.rawValue, forKey: "prompter.cueBrightness") }
     }
     var overlayWidth: Double {
-        didSet { defaults.set(overlayWidth, forKey: "prompter.overlayWidth") }
+        didSet {
+            defaults.set(overlayWidth, forKey: "prompter.overlayWidth")
+            overlay.overlayWidth = overlayWidth
+        }
     }
     var overlayHeight: Double {
-        didSet { defaults.set(overlayHeight, forKey: "prompter.overlayHeight") }
+        didSet {
+            defaults.set(overlayHeight, forKey: "prompter.overlayHeight")
+            overlay.overlayHeight = overlayHeight
+        }
     }
 
     private(set) var isPresenting = false
     private(set) var isPlaying = false
+    private(set) var voiceStatus = VoiceStatus.listening
+    enum VoiceStatus: String {
+        case listening = "Listening"
+        case following = "Following"
+        case lost = "Pick a line"
+    }
     private(set) var isPreparing = false
     private(set) var isFinished = false
     private(set) var currentWord = 0
@@ -188,28 +242,36 @@ final class PrompterModel {
     var errorMessage: String?
 
     @ObservationIgnored var onPresentationChange: (() -> Void)?
-    @ObservationIgnored private let defaults = UserDefaults.standard
-    @ObservationIgnored private let location = OrbitStorage.appSupport.appending(path: "Draft.txt")
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let location: URL
     @ObservationIgnored private let overlay = PromptOverlayController()
-    @ObservationIgnored private let speech = PromptSpeech()
+    @ObservationIgnored private let speech: any PromptSpeechInput
     @ObservationIgnored private var draftSave: Task<Void, Never>?
     @ObservationIgnored private var setup: Task<Void, Never>?
     @ObservationIgnored private var ticker: Timer?
     @ObservationIgnored private var voice = VoiceActivityDetector()
     @ObservationIgnored private var scriptWords: [String] = []
-    @ObservationIgnored private var normalizedWords: [String] = []
-    @ObservationIgnored private var annotations: [Bool] = []
-    @ObservationIgnored private var recognized: [String] = []
+    @ObservationIgnored private var matcher = VoiceScriptMatcher(words: [])
+    @ObservationIgnored private var feedbackReset: Task<Void, Never>?
     @ObservationIgnored private var position: Double = 0
     @ObservationIgnored private var lastTick: TimeInterval = 0
 
-    init() {
-        let defaults = UserDefaults.standard
-        script = (try? String(contentsOf: OrbitStorage.appSupport.appending(path: "Draft.txt"), encoding: .utf8)) ?? ""
-        mode = PromptMode(rawValue: defaults.string(forKey: "prompter.mode") ?? "") ?? .classic
+    init(defaults: UserDefaults = .standard, storage: URL = OrbitStorage.appSupport,
+         speech: (any PromptSpeechInput)? = nil) {
+        self.speech = speech ?? PromptSpeech()
+        self.defaults = defaults
+        location = storage.appending(path: "Draft.txt")
+        script = (try? String(contentsOf: storage.appending(path: "Draft.txt"), encoding: .utf8)) ?? ""
+        let savedMode = PromptMode(rawValue: defaults.string(forKey: "prompter.mode") ?? "") ?? .classic
+        // Earlier builds used one switch for both timed scrolling and speech matching.
+        let wasManual = defaults.object(forKey: "prompter.autoScroll") as? Bool == false
+        mode = wasManual ? .manual : savedMode
+        let savedPace = defaults.string(forKey: "prompter.timedMode") ?? savedMode.rawValue
+        timedMode = savedPace == PromptMode.voiceActivated.rawValue ? .voiceActivated : .classic
         placement = PromptPlacement(rawValue: defaults.string(forKey: "prompter.placement") ?? "") ?? .notch
         wordsPerMinute = min(360, max(40, defaults.object(forKey: "prompter.speed") as? Double ?? 135))
-        fontSize = min(48, max(18, defaults.object(forKey: "prompter.fontSize") as? Double ?? 30))
+        let savedSize = defaults.object(forKey: "prompter.fontSize") as? Double ?? 30
+        fontSize = min(Self.fontSizeRange.upperBound, max(Self.fontSizeRange.lowerBound, savedSize))
         mirrored = defaults.bool(forKey: "prompter.mirror")
         speechLanguage = defaults.string(forKey: "prompter.language") ?? "automatic"
         fontFamily = PromptFontFamily(rawValue: defaults.string(forKey: "prompter.fontFamily") ?? "") ?? .sans
@@ -233,19 +295,53 @@ final class PrompterModel {
         guard !isPresenting, !isPreparing else { return }
         scriptWords = script.split(whereSeparator: \.isWhitespace).map(String.init)
         guard !scriptWords.isEmpty else { return }
-        if let sourceWindow = NSApp.keyWindow { overlay.targetScreen = sourceWindow.screen }
-        rebuildLines()
+        overlay.targetScreen = NSApp.keyWindow?.screen ?? NSScreen.main
+        totalWords = scriptWords.count
+        matcher = VoiceScriptMatcher(words: scriptWords)
+        lines = []
         currentWord = 0
         position = 0
         isFinished = false
         errorMessage = nil
+        openOverlay()
+        if mode != .manual { beginPlayback() }
+    }
+
+    func setAutoScroll(_ enabled: Bool) {
+        guard enabled != autoScrollEnabled else { return }
+        selectMode(enabled ? timedMode : .manual)
+    }
+
+    func setFollowVoice(_ enabled: Bool) {
+        guard enabled != followsVoice else { return }
+        selectMode(enabled ? .followSpeech : .manual)
+    }
+
+    func selectMode(_ next: PromptMode) {
+        guard next != mode else { return }
+        cancelPreparation()
+        suspendPlayback()
+        errorMessage = nil
+        mode = next
+        defaults.set(next.rawValue, forKey: "prompter.mode")
+        defaults.removeObject(forKey: "prompter.autoScroll")
+        if autoScrollEnabled {
+            timedMode = next
+            defaults.set(next.rawValue, forKey: "prompter.timedMode")
+        }
+        guard isPresenting, next != .manual else { return }
+        if isFinished { seek(to: 0) }
         beginPlayback()
     }
 
-    func stop() {
+    private func cancelPreparation() {
         setup?.cancel()
         setup = nil
         isPreparing = false
+    }
+
+    func stop() {
+        cancelPreparation()
         suspendPlayback()
         guard isPresenting else { return }
         isPresenting = false
@@ -255,11 +351,11 @@ final class PrompterModel {
 
     func togglePlaying() {
         if isPreparing {
-            setup?.cancel()
-            setup = nil
-            isPreparing = false
+            cancelPreparation()
         } else if isPlaying {
             suspendPlayback()
+        } else if isPresenting && mode == .manual {
+            setAutoScroll(true)
         } else if isPresenting {
             if isFinished { seek(to: 0) }
             beginPlayback()
@@ -269,8 +365,13 @@ final class PrompterModel {
     func seek(to guess: Int) {
         guard totalWords > 0 else { return }
         let index = min(totalWords - 1, max(0, guess))
-        position = Double(index)
-        currentWord = index
+        if followsVoice {
+            matcher.reset(at: index, newTranscript: false)
+            resetFeedback()
+        }
+        let target = followsVoice && matcher.nextWord < totalWords ? matcher.nextWord : index
+        position = Double(target)
+        currentWord = target
         isFinished = false
     }
 
@@ -303,69 +404,59 @@ final class PrompterModel {
         }
     }
 
-    private func rebuildLines() {
-        totalWords = scriptWords.count
-        annotations = SpeechTextAlignment.annotationFlags(for: scriptWords)
-        normalizedWords = scriptWords.map(Self.normalizedWord)
-        let limit = placement == .fullscreen ? 58 : 44
-        var result: [PromptLine] = []
-        var start = 0
-        var words: [String] = []
-        var length = 0
-        for (index, word) in scriptWords.enumerated() {
-            if !words.isEmpty, length + word.count > limit {
-                result.append(PromptLine(id: start, words: words))
-                start = index
-                words.removeAll(keepingCapacity: true)
-                length = 0
-            }
-            words.append(word)
-            length += word.count + 1
-        }
-        if !words.isEmpty { result.append(PromptLine(id: start, words: words)) }
-        lines = result
+    func reflow(width: CGFloat, font: NSFont) {
+        guard isPresenting, width > 0 else { return }
+        lines = PromptLine.wrap(scriptWords, width: width, font: font)
     }
 
     private func beginPlayback() {
-        guard !isPlaying, !isPreparing else { return }
+        guard mode != .manual, !isPlaying, !isPreparing else { return }
         errorMessage = nil
         if mode == .classic {
-            openOverlay()
             startTicker()
             return
         }
 
         isPreparing = true
         voice.reset()
-        recognized.removeAll()
+        if followsVoice {
+            matcher.reset(at: currentWord)
+            if matcher.nextWord < totalWords {
+                currentWord = matcher.nextWord
+                position = Double(currentWord)
+            }
+        }
         setup = Task { [weak self] in
-            guard let self else { return }
+            guard let self, !Task.isCancelled else { return }
             do {
                 try await speech.start(
                     tracksWords: mode == .followSpeech,
                     locale: speechLanguage == "automatic" ? .current : Locale(identifier: speechLanguage),
+                    vocabulary: matcher.vocabulary,
                     receiveLevel: { [weak self] level in
                         self?.voice.process(level: CGFloat(level), at: ProcessInfo.processInfo.systemUptime)
                     },
                     receiveWords: { [weak self] transcript in
                         self?.receive(transcript: transcript)
                     },
-                    recognitionReset: { [weak self] in self?.recognized.removeAll() },
+                    recognitionReset: { [weak self] in
+                        guard let self else { return }
+                        self.matcher.reset(at: self.currentWord)
+                    },
                     failed: { [weak self] error in
-                        self?.suspendPlayback()
+                        self?.selectMode(.manual)
                         self?.errorMessage = error.localizedDescription
                     }
                 )
                 try Task.checkCancellation()
                 setup = nil
                 isPreparing = false
-                openOverlay()
                 startTicker()
             } catch is CancellationError {
                 return
             } catch {
-                setup = nil
-                isPreparing = false
+                guard !Task.isCancelled else { return }
+                selectMode(.manual)
                 errorMessage = error.localizedDescription
             }
         }
@@ -375,8 +466,9 @@ final class PrompterModel {
         if !isPresenting {
             isPresenting = true
             overlay.overlayWidth = overlayWidth
-        overlay.overlayHeight = overlayHeight
-        overlay.show(placement: placement, view: PromptOverlayView(model: self)) { [weak self] in self?.stop() }
+            overlay.overlayHeight = overlayHeight
+            let view = PromptOverlayView(model: self, notchLayout: overlay.notchLayout)
+            overlay.show(placement: placement, view: view) { [weak self] in self?.stop() }
             onPresentationChange?()
         }
     }
@@ -394,12 +486,14 @@ final class PrompterModel {
 
     private func suspendPlayback() {
         isPlaying = false
+        resetFeedback()
         ticker?.invalidate()
         ticker = nil
         speech.stop()
     }
 
     private func tick() {
+        guard isPlaying, autoScrollEnabled else { return }
         let now = ProcessInfo.processInfo.systemUptime
         let elapsed = min(0.25, now - lastTick)
         lastTick = now
@@ -408,30 +502,30 @@ final class PrompterModel {
         advance(to: Int(position))
     }
 
-    private func receive(transcript: String) {
-        guard isPlaying, mode == .followSpeech else { return }
-        let words = transcript.split(whereSeparator: \.isWhitespace)
-            .map { Self.normalizedWord(String($0)) }
-            .filter { !$0.isEmpty }
-        let shared = zip(words, recognized).prefix { $0.0 == $0.1 }.count
-        let firstChanged = max(shared, min(words.count, max(0, recognized.count - 1)))
-        recognized = words
-        var candidate = currentWord
-        for word in words.dropFirst(firstChanged) {
-            let start = nextReadable(at: candidate)
-            let end = min(totalWords, start + 5)
-            guard start < end else { break }
-            if let match = (start..<end).first(where: { !annotations[$0] && normalizedWords[$0] == word }) {
-                candidate = nextReadable(at: match + 1)
-            }
-        }
-        advance(to: candidate)
+    private func resetFeedback() {
+        feedbackReset?.cancel()
+        feedbackReset = nil
+        voiceStatus = .listening
     }
 
-    private func nextReadable(at index: Int) -> Int {
-        var cursor = index
-        while cursor < totalWords && (annotations[cursor] || normalizedWords[cursor].isEmpty) { cursor += 1 }
-        return cursor
+    private func receive(transcript: String) {
+        guard isPlaying, followsVoice else { return }
+        matcher.consume(transcript)
+        let candidate = matcher.nextWord
+        if candidate > currentWord {
+            position = Double(candidate)
+            advance(to: candidate)
+            guard isPlaying else { return }
+            feedbackReset?.cancel()
+            voiceStatus = .following
+            feedbackReset = Task { [weak self] in
+                do { try await Task.sleep(for: .seconds(1.4)) } catch { return }
+                self?.voiceStatus = .listening
+            }
+        } else if matcher.needsHelp {
+            resetFeedback()
+            voiceStatus = .lost
+        }
     }
 
     private func advance(to index: Int) {
@@ -442,14 +536,6 @@ final class PrompterModel {
             isFinished = true
             suspendPlayback()
         }
-    }
-
-    private static func normalizedWord(_ word: String) -> String {
-        word.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: .current)
-            .unicodeScalars
-            .filter { CharacterSet.alphanumerics.union(.nonBaseCharacters).contains($0) }
-            .map(String.init)
-            .joined()
     }
 }
 

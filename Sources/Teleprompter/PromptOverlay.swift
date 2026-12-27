@@ -3,9 +3,14 @@ import SwiftUI
 
 @MainActor
 final class PromptOverlayController: NSObject, NSWindowDelegate {
+    let notchLayout = PromptNotchLayout()
     var targetScreen: NSScreen?
-    var overlayWidth: Double = 620
-    var overlayHeight: Double = 256
+    var overlayWidth: Double = 620 {
+        didSet { if window != nil && placement == .notch { position() } }
+    }
+    var overlayHeight: Double = 256 {
+        didSet { if window != nil && placement == .notch { position() } }
+    }
     private var window: PromptWindow?
     private var screenObservation: NSObjectProtocol?
     private var placement: PromptPlacement = .notch
@@ -29,11 +34,19 @@ final class PromptOverlayController: NSObject, NSWindowDelegate {
         panel.hasShadow = placement == .floating
         panel.level = placement == .floating ? .floating : .statusBar
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        panel.minSize = NSSize(width: 460, height: 220)
+        if placement == .floating { panel.minSize = NSSize(width: 460, height: 220) }
+        if placement == .notch {
+            panel.attachedToNotch = true
+            panel.level = .mainMenu + 3
+            panel.collectionBehavior.insert(.stationary)
+            panel.isMovable = false
+            panel.animationBehavior = .none
+        }
         panel.closeAction = close
         panel.delegate = self
         let host = NSHostingView(rootView: view)
         host.sizingOptions = []
+        if placement == .notch { host.safeAreaRegions = [] }
         panel.contentView = host
         window = panel
         position()
@@ -64,16 +77,19 @@ final class PromptOverlayController: NSObject, NSWindowDelegate {
 
     private func position() {
         let available = NSScreen.screens
-        let screen = targetScreen.flatMap { target in available.first { $0 == target } }
+        let cameraScreen = placement == .notch ? NSScreen.orbitNotchedScreen : nil
+        let screen = cameraScreen ?? targetScreen.flatMap { target in available.first { $0 == target } }
             ?? NSScreen.main ?? available.first
         guard let screen else { return }
         let visible = screen.visibleFrame
         let frame: CGRect
         switch placement {
         case .notch:
-            let width = min(overlayWidth, visible.width - 20)
-            let height = min(overlayHeight, visible.height - 40)
-            frame = CGRect(x: screen.frame.midX - width / 2, y: visible.maxY - height - 4, width: width, height: height)
+            let geometry = NotchGeometry(screen: screen)
+            notchLayout.geometry = geometry
+            frame = geometry.promptFrame(
+                size: CGSize(width: overlayWidth, height: overlayHeight), visibleFrame: visible
+            )
         case .floating:
             let width = min(max(overlayWidth, 500), visible.width - 20)
             let height = min(max(overlayHeight, 260), visible.height - 20)
@@ -81,11 +97,24 @@ final class PromptOverlayController: NSObject, NSWindowDelegate {
         case .fullscreen:
             frame = screen.frame
         }
-        window?.setFrame(frame.integral, display: true)
+        window?.setFrame(placement == .notch ? frame : frame.integral, display: true)
     }
 }
 
+@MainActor @Observable
+final class PromptNotchLayout {
+    var geometry: NotchGeometry?
+}
+
 private final class PromptWindow: NSPanel {
+    var attachedToNotch = false
+
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        // A normal window is constrained to the desktop below the menu bar.
+        if attachedToNotch { return frameRect }
+        return super.constrainFrameRect(frameRect, to: screen)
+    }
+
     var closeAction: (() -> Void)?
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
@@ -94,20 +123,79 @@ private final class PromptWindow: NSPanel {
 
 struct PromptOverlayView: View {
     let model: PrompterModel
+    let notchLayout: PromptNotchLayout
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.fontResolutionContext) private var fontContext
+    @State private var manualLine: Int?
+    @State private var scrollingByHand = false
+
+    private var status: String {
+        if model.isFinished { return "Finished" }
+        if model.mode == .manual { return "Manual" }
+        if model.isPreparing { return "Preparing…" }
+        if model.followsVoice && model.isPlaying { return model.voiceStatus.rawValue }
+        return model.isPlaying ? model.mode.title : "Paused"
+    }
 
     var body: some View {
-        VStack(spacing: 7) {
-            HStack(spacing: 9) {
-                OrbitMark(size: 20)
-                Text(model.isFinished ? "Finished" : model.isPlaying ? model.mode.rawValue : "Paused")
-                    .font(.system(size: 11, weight: .semibold))
-                Spacer()
-                Text("\(model.progress.formatted(.percent.precision(.fractionLength(0))))")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+        Group {
+            if model.placement == .notch {
+                content
+                    .padding(.horizontal, 28)
+                    .padding(.bottom, 12)
+                    .background(.black, in: NotchShape(expanded: true))
+                    .ignoresSafeArea()
+            } else {
+                content
+                    .padding(14)
+                    .background(model.placement == .fullscreen ? Color.black : .clear)
+                    .glassEffect(.regular, in: .rect(cornerRadius: model.placement == .fullscreen ? 0 : 22))
+                    .padding(model.placement == .fullscreen ? 0 : 5)
             }
+        }
+        .opacity(model.overlayOpacity)
+        .environment(\.colorScheme, .dark)
+        .environment(\.appearsActive, true)
+    }
+
+    private var content: some View {
+        VStack(spacing: 7) {
+            let geometry = model.placement == .notch ? notchLayout.geometry : nil
+            HStack(spacing: 0) {
+                HStack(spacing: 7) {
+                    if model.followsVoice && model.isPlaying {
+                        Image(systemName: model.voiceStatus == .lost ? "hand.tap" : "waveform")
+                            .symbolEffect(.variableColor.iterative, isActive: model.voiceStatus == .following && !reduceMotion)
+                            .foregroundStyle(model.voiceStatus == .lost ? Color.orbitAmber : .orbitMint)
+                            .frame(width: 20)
+                    } else {
+                        OrbitMark(size: 20)
+                    }
+                    Text(status)
+                        .font(.system(size: 11, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                // Only the two shoulders occupy the menu bar. Leave the camera clear.
+                if let geometry {
+                    Color.clear.frame(width: geometry.cutoutWidth + 8)
+                        .accessibilityHidden(true)
+                }
+
+                HStack(spacing: 7) {
+                    Text(model.progress.formatted(.percent.precision(.fractionLength(0))))
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                        .fixedSize()
+                    PromptFontSizeControl(model: model)
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .frame(height: geometry?.compactSize.height ?? 25)
+            .padding(.horizontal, geometry != nil && model.overlayWidth < 520 ? -12 : 0)
             .padding(.leading, model.placement == .floating ? 62 : 0)
 
             readingArea
@@ -149,7 +237,11 @@ struct PromptOverlayView: View {
                     .buttonBorderShape(.circle)
                     .accessibilityLabel("Forward eight words")
 
-                    Spacer()
+                    Spacer(minLength: 0)
+                    PromptVoiceButton(model: model)
+                        .controlSize(.small)
+                    PromptAutoScrollSwitch(model: model)
+                        .controlSize(.small)
                     Button("Stop", systemImage: "stop.fill") { model.stop() }
                         .buttonStyle(.glass)
                         .buttonBorderShape(.capsule)
@@ -157,35 +249,70 @@ struct PromptOverlayView: View {
                 }
             }
         }
-        .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(model.placement == .fullscreen ? Color.black : .clear)
-        .glassEffect(.regular, in: .rect(cornerRadius: model.placement == .fullscreen ? 0 : 22))
-        .opacity(model.overlayOpacity)
-        .padding(model.placement == .fullscreen ? 0 : 5)
-        .preferredColorScheme(.dark)
+    }
+
+    private struct LineLayout: Equatable {
+        let font: NSFont
+        let width: CGFloat
     }
 
     private var readingArea: some View {
         GeometryReader { proxy in
+            let size = model.placement == .fullscreen ? model.fontSize * 1.65 : model.fontSize
+            let scriptFont = Font.system(size: size, weight: .medium, design: model.fontFamily.design)
+            let font = scriptFont.resolve(in: fontContext).ctFont as NSFont
+            let layout = LineLayout(font: font, width: proxy.size.width)
+            let spacing = min(10, max(3, (font.pointSize * 0.2).rounded()))
+            let centered = model.readingPosition == .centered
+            let anchor = centered ? proxy.size.height / 2 : 1
+            let lineHeight = ceil(font.ascender - font.descender + font.leading)
+            let padding = max(0, proxy.size.height - lineHeight)
             ScrollViewReader { scroll in
                 ScrollView {
-                    LazyVStack(spacing: 10) {
+                    LazyVStack(spacing: spacing) {
                         ForEach(model.lines) { line in
-                            lineText(line)
+                            Group {
+                                if model.followsVoice {
+                                    Button { model.seek(to: line.id) } label: {
+                                        lineText(line).contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .help("Follow from this line")
+                                    .accessibilityHint("Move voice tracking to this line")
+                                } else {
+                                    lineText(line)
+                                }
+                            }
                                 .id(line.id)
+                                .onGeometryChange(for: Bool.self) { row in
+                                    let bounds = row.frame(in: .scrollView)
+                                    return bounds.minY - spacing / 2 <= anchor && bounds.maxY + spacing / 2 > anchor
+                                } action: { atAnchor in
+                                    guard atAnchor, scrollingByHand, model.mode == .manual else { return }
+                                    guard line.id != currentLineID else { return }
+                                    manualLine = line.id
+                                    model.seek(to: line.id)
+                                }
                         }
                     }
-                    .padding(.vertical, max(0, proxy.size.height * 0.5 - model.fontSize))
-                    .padding(.horizontal, 14)
-                    .frame(maxWidth: model.placement == .fullscreen ? 1180 : .infinity)
-                    .frame(maxWidth: .infinity)
+                    .scrollTargetLayout()
+                    .font(scriptFont)
+                    .padding(.top, centered ? padding / 2 : 0)
+                    .padding(.bottom, centered ? padding / 2 : padding)
+                }
+                .task(id: layout) {
+                    model.reflow(width: layout.width, font: layout.font)
+                    // Let the new line IDs and heights reach the scroll view before restoring the cue.
+                    await Task.yield()
+                    guard !Task.isCancelled else { return }
+                    scroll.scrollTo(currentLineID, anchor: model.readingPosition.anchor)
                 }
                 .scrollIndicators(.hidden)
                 .defaultScrollAnchor(.top)
                 .mask {
                     LinearGradient(
-                        stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.17),
+                        stops: [.init(color: centered ? .clear : .black, location: 0), .init(color: .black, location: 0.17),
                                 .init(color: .black, location: 0.83), .init(color: .clear, location: 1)],
                         startPoint: .top, endPoint: .bottom
                     )
@@ -194,13 +321,28 @@ struct PromptOverlayView: View {
                     x: model.mirrored ? model.mirrorAxis.scaleX : 1,
                     y: model.mirrored ? model.mirrorAxis.scaleY : 1
                 )
+                .onScrollPhaseChange { _, phase in
+                    scrollingByHand = phase == .interacting || phase == .decelerating
+                }
+                .onChange(of: model.readingPosition) {
+                    scroll.scrollTo(currentLineID, anchor: model.readingPosition.anchor)
+                }
                 .onChange(of: currentLineID) { _, next in
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.32)) {
+                    // Never snap the scroll view back while the reader is moving it.
+                    if model.mode == .manual && manualLine == next {
+                        manualLine = nil
+                        return
+                    }
+                    let duration = model.followsVoice ? 0.2 : 0.32
+                    withAnimation(reduceMotion || model.mode == .manual ? nil : .easeOut(duration: duration)) {
                         scroll.scrollTo(next, anchor: model.readingPosition.anchor)
                     }
                 }
             }
         }
+        .padding(.horizontal, 14)
+        .frame(maxWidth: model.placement == .fullscreen ? 1180 : .infinity)
+        .frame(maxWidth: .infinity)
     }
 
     private var currentLineID: Int {
@@ -222,15 +364,13 @@ struct PromptOverlayView: View {
             var piece = AttributedString(offset == 0 ? word : " " + word)
             piece.foregroundColor = index == model.currentWord
                 ? model.fontColor.highlightColor
-                : .white.opacity(active ? 0.88 : model.cueBrightness.unreadOpacity)
+                : .white.opacity(model.followsVoice && index < model.currentWord ? 0.36 :
+                                    active ? 0.88 : model.cueBrightness.unreadOpacity)
             styled += piece
         }
         return Text(styled)
-            .font(.system(size: model.placement == .fullscreen ? model.fontSize * 1.65 : model.fontSize,
-                          weight: .medium,
-                          design: model.fontFamily.design))
             .multilineTextAlignment(model.textAlignment.textAlignment)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: model.textAlignment.frameAlignment)
     }
 }

@@ -68,6 +68,7 @@ struct OverviewView: View {
                     }
                     .menuStyle(.borderlessButton)
                     .fixedSize()
+                    .disabled(prompter.isPresenting || prompter.isPreparing)
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
@@ -105,14 +106,15 @@ struct OverviewView: View {
 
                     Button {
                         let modes = PromptMode.allCases
-                        let next = (modes.firstIndex(of: prompter.mode) ?? 0 + 1) % modes.count
-                        prompter.mode = modes[next]
+                        let next = ((modes.firstIndex(of: prompter.mode) ?? 0) + 1) % modes.count
+                        prompter.selectMode(modes[next])
                     } label: {
-                        Label(prompter.mode.rawValue, systemImage: "waveform")
+                        Label(prompter.mode.title, systemImage: "waveform")
                             .font(.system(size: 10, weight: .medium))
                             .lineLimit(1)
                     }
                     .buttonStyle(.glass)
+                    .disabled(prompter.isPresenting || prompter.isPreparing)
 
                     Spacer(minLength: 0)
 

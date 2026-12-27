@@ -13,6 +13,7 @@
 		1104188CABAEB8A643B1D29E /* DownloadManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = D41830E76621BA1647A8C8FD /* DownloadManager.swift */; };
 		1224939C9AA1E6FCE925A1DA /* OverviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01B835D5C31B59EF797EFAF4 /* OverviewView.swift */; };
 		133166D7ECBB471888EB33E4 /* Styles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 155472EEFFECA14AFF750A8E /* Styles.swift */; };
+		13374F7BD108EF4DB87B1959 /* VoiceScriptMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4705C8EC1725EBD7075C30D3 /* VoiceScriptMatcher.swift */; };
 		17695B19D614A8BF5F3055F0 /* OrbitApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51453EDBEF3B59FB52EA1E34 /* OrbitApp.swift */; };
 		197970CE4AB28C5B8D65CB40 /* OrbitStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB25E5CFA4CDD19786027E23 /* OrbitStyle.swift */; };
 		1D2B1BD18A9739D37F3A18E2 /* NotchPanelController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7D1FAFA11A91288D26AE2E9 /* NotchPanelController.swift */; };
@@ -96,6 +97,7 @@
 		36F9497E51B3245FB2CED5DB /* NotchGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchGeometry.swift; sourceTree = "<group>"; };
 		40E1DF6B320D4525A3BB9DBD /* OrbitStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitStorage.swift; sourceTree = "<group>"; };
 		4271299D400D1DB9A56EEFB5 /* EdgeGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EdgeGeometry.swift; sourceTree = "<group>"; };
+		4705C8EC1725EBD7075C30D3 /* VoiceScriptMatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceScriptMatcher.swift; sourceTree = "<group>"; };
 		4829E3C17E51DE37F4BD12BC /* LevelHUD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LevelHUD.swift; sourceTree = "<group>"; };
 		4A662806670565B790A99AE1 /* GestureTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureTypes.swift; sourceTree = "<group>"; };
 		4BB1B62848F0D3794CD41A48 /* NotchShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchShape.swift; sourceTree = "<group>"; };
@@ -282,6 +284,7 @@
 				026C8DC46B778ED97533A9B0 /* PrompterView.swift */,
 				2CC68E7D519FC454B0DBE5D7 /* PromptOverlay.swift */,
 				6634FE9684DB3372158FFD2C /* PromptSpeech.swift */,
+				4705C8EC1725EBD7075C30D3 /* VoiceScriptMatcher.swift */,
 			);
 			path = Teleprompter;
 			sourceTree = "<group>";
@@ -472,6 +475,7 @@
 				0E8DA4E124037DDEA9C196D6 /* TrackpadMonitor.swift in Sources */,
 				00E4D25C81FEA5929FBDF99A /* VideoDownload.swift in Sources */,
 				FE1EC1F90861F53359E221FF /* VoiceActivityDetector.swift in Sources */,
+				13374F7BD108EF4DB87B1959 /* VoiceScriptMatcher.swift in Sources */,
 				642930F2C03928F796D9F4DC /* WindowView.swift in Sources */,
 				3B3EA9A38A2688FCFB7CF912 /* WorkspaceModel.swift in Sources */,
 				B60294F48BEAAFA86EB9E735 /* WorkspaceShell.swift in Sources */,
