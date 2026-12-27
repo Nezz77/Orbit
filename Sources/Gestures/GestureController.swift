@@ -22,6 +22,7 @@ enum HapticLevel: String, CaseIterable, Identifiable {
 final class GestureController: @preconcurrency SlideEngineDelegate {
     private static let log = Logger(subsystem: "com.nezz77.orbit", category: "Trackpad")
     private(set) var isRunning = false
+    private(set) var hasOtherOrbitInstance = false
     private(set) var hasReceivedTouch = false
     private(set) var activeSlide: EdgeAction?
     private(set) var hasAccessibility = false
@@ -68,7 +69,10 @@ final class GestureController: @preconcurrency SlideEngineDelegate {
         }
     }
     var modifier = ModifierRequirement(rawValue: UserDefaults.standard.string(forKey: "trackpad.modifier") ?? "") ?? .option {
-        didSet { defaults.set(modifier.rawValue, forKey: "trackpad.modifier") }
+        didSet {
+            defaults.set(modifier.rawValue, forKey: "trackpad.modifier")
+            if oldValue != modifier { resetGesture() }
+        }
     }
     var edgeWidth: Double = min(0.30, max(0.10, UserDefaults.standard.object(forKey: "trackpad.edgeWidth") as? Double ?? 0.18)) {
         didSet { defaults.set(edgeWidth, forKey: "trackpad.edgeWidth") }
@@ -101,6 +105,7 @@ final class GestureController: @preconcurrency SlideEngineDelegate {
     @ObservationIgnored private let freezer = CursorFreezer()
     @ObservationIgnored private var windowObserver: NSObjectProtocol?
     @ObservationIgnored private var wakeObserver: NSObjectProtocol?
+    @ObservationIgnored private var instanceObservers: [NSObjectProtocol] = []
     @ObservationIgnored private var pendingRelease: DispatchWorkItem?
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private var started = false
@@ -114,11 +119,24 @@ final class GestureController: @preconcurrency SlideEngineDelegate {
         started = true
         engine.delegate = self
         engine.configuration = { [weak self] in self?.configuration() ?? EngineConfiguration() }
-        sound.onChange = { [weak self] in self?.refreshLevels() }
+        // CoreAudio already refreshed its cache. Don't query the display and
+        // audio devices again for every volume step during a slide.
+        sound.onChange = { [weak self] in self?.syncAudioLevels() }
         sound.startObserving()
         updatePermissions()
         refreshLevels()
         startTrackpadIfEnabled()
+
+        updateInstances()
+        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
+            let observer = NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) {
+                [weak self] notification in
+                guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                      app.bundleIdentifier == Bundle.main.bundleIdentifier else { return }
+                MainActor.assumeIsolated { self?.updateInstances() }
+            }
+            instanceObservers.append(observer)
+        }
 
         windowObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
@@ -147,10 +165,18 @@ final class GestureController: @preconcurrency SlideEngineDelegate {
         stopTrackpad()
         if let windowObserver { NotificationCenter.default.removeObserver(windowObserver) }
         if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver) }
+        for observer in instanceObservers { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
+        instanceObservers.removeAll()
         windowObserver = nil
         wakeObserver = nil
         sound.onChange = nil
         sound.stopObserving()
+    }
+
+    private func updateInstances() {
+        guard let id = Bundle.main.bundleIdentifier else { return }
+        hasOtherOrbitInstance = NSRunningApplication.runningApplications(withBundleIdentifier: id)
+            .contains { !$0.isTerminated && $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
     }
 
     func updatePermissions() {
@@ -197,41 +223,50 @@ final class GestureController: @preconcurrency SlideEngineDelegate {
 
     func refreshLevels() {
         sound.refresh()
+        syncAudioLevels()
         backlight.refresh()
-        volume = sound.level
         brightness = backlight.level
-        muted = sound.isMuted
-        supportsVolume = sound.supportsVolumeControl
         supportsBrightness = backlight.supportsPreciseControl || hasAccessibility
     }
 
-    func startTrackpadIfEnabled(retry: Bool = true) {
+    private func syncAudioLevels() {
+        volume = sound.level
+        muted = sound.isMuted
+        supportsVolume = sound.supportsVolumeControl
+    }
+
+    func startTrackpadIfEnabled(retryDelay: TimeInterval = 1) {
         stopTrackpad()
         guard enabled else { return }
         let run = generation
         monitor.onFrame = { [weak self] frame in
+            // Sample the modifier with the touch, before the main queue can fall behind.
+            let keys = ModifierState.current
             DispatchQueue.main.async {
                 guard let self, self.isRunning, self.generation == run else { return }
-                self.consume(frame)
+                self.consume(frame, keys: keys)
             }
         }
         isRunning = monitor.start()
-        if !isRunning { Self.log.error("Trackpad startup failed") }
-        if !isRunning && retry {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
-                guard let self, self.generation == run, self.enabled else { return }
-                self.startTrackpadIfEnabled(retry: false)
-            }
+        guard !isRunning else { return }
+        if retryDelay == 1 { Self.log.error("Trackpad startup failed") }
+        DispatchQueue.main.asyncAfter(deadline: .now() + retryDelay) { [weak self] in
+            guard let self, self.generation == run, self.enabled, self.started else { return }
+            self.startTrackpadIfEnabled(retryDelay: min(retryDelay * 2, 30))
         }
     }
 
     private func stopTrackpad() {
         generation = UUID()
-        pendingRelease?.cancel()
-        pendingRelease = nil
         monitor.stop()
         isRunning = false
         hasReceivedTouch = false
+        resetGesture()
+    }
+
+    private func resetGesture() {
+        pendingRelease?.cancel()
+        pendingRelease = nil
         activeSlide = nil
         lastActive = false
         engine.reset()
@@ -239,15 +274,15 @@ final class GestureController: @preconcurrency SlideEngineDelegate {
         hud.dismiss()
     }
 
-    private func consume(_ frame: TouchFrame) {
+    private func consume(_ frame: TouchFrame, keys: ModifierState) {
         let touchCount = frame.activeContacts.count
         if touchCount > 0 && !hasReceivedTouch {
             hasReceivedTouch = true
             Self.log.notice("Trackpad input confirmed")
         }
-        if touchCount == 1 && !lastActive { refreshLevels() }
+        if touchCount == 1 && !lastActive && !engine.isTrackingSlide { refreshLevels() }
         lastActive = touchCount > 0
-        engine.process(frame)
+        engine.process(frame, keys: keys)
 
         if engine.isTrackingSlide && freezePointer {
             freezer.begin()

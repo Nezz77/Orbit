@@ -27,6 +27,13 @@ struct GesturesView: View {
                 }
             }
 
+            if controller.enabled && controller.hasOtherOrbitInstance {
+                Label("Multiple copies of Orbit are open. Quit the other copy to avoid handling each gesture twice.",
+                      systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .foregroundStyle(Color.orbitAmber)
+            }
+
             OrbitCard {
                 VStack(alignment: .leading, spacing: 15) {
                     HStack {
@@ -54,6 +61,21 @@ struct GesturesView: View {
             OrbitCard {
                 VStack(alignment: .leading, spacing: 13) {
                     OrbitSectionTitle(title: "Gesture settings")
+                    HStack(spacing: 16) {
+                        Label("Hold to activate", systemImage: "keyboard")
+                            .font(.system(size: 13, weight: .medium))
+                            .fixedSize()
+                        Picker("Hold to activate", selection: $controller.modifier) {
+                            ForEach(ModifierRequirement.allCases) { option in
+                                Text(option.keyTitle).tag(option)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.segmented)
+                        .controlSize(.large)
+                        .accessibilityLabel("Hold to activate")
+                    }
+                    Divider()
                     HStack(alignment: .top, spacing: 25) {
                         VStack(alignment: .leading, spacing: 10) {
                             Slider(value: $controller.edgeWidth, in: 0.10...0.30, step: 0.02) {
@@ -283,14 +305,14 @@ struct GestureKeyMenu: View {
         Menu {
             Picker("Activation key", selection: $key) {
                 ForEach(ModifierRequirement.allCases) { option in
-                    Text(title(for: option)).tag(option)
+                    Text(option.keyTitle).tag(option)
                 }
             }
             .pickerStyle(.inline)
         } label: {
             HStack(spacing: 6) {
                 if !compact { Image(systemName: "keyboard") }
-                Text(key == .none ? "No key" : "Hold \(title(for: key))")
+                Text(key == .none ? "No key" : "Hold \(key.keyTitle)")
                 Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
             }
             .font(.system(size: compact ? 11 : 13, weight: .semibold))
@@ -304,14 +326,5 @@ struct GestureKeyMenu: View {
         .accessibilityLabel("Gesture activation key")
         .accessibilityValue(key.label)
         .help("Choose which key to hold while sliding along a trackpad edge")
-    }
-
-    private func title(for option: ModifierRequirement) -> String {
-        switch option {
-        case .option: "⌥ Option"
-        case .control: "⌃ Control"
-        case .fn: "Fn"
-        case .none: "No key"
-        }
     }
 }

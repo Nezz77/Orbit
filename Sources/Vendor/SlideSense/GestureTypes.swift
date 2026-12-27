@@ -22,9 +22,32 @@ public enum ModifierRequirement: String, CaseIterable, Sendable, Identifiable {
     case fn
     case option
     case control
+    case shift
+    case command
 
     public var id: String { rawValue }
     public var label: String { self == .fn ? "Fn" : rawValue.capitalized }
+    var keyTitle: String {
+        switch self {
+        case .none: "No key"
+        case .fn: "Fn"
+        case .option: "⌥ Option"
+        case .control: "⌃ Control"
+        case .shift: "⇧ Shift"
+        case .command: "⌘ Command"
+        }
+    }
+
+    func isSatisfied(by state: ModifierState) -> Bool {
+        switch self {
+        case .none: true
+        case .fn: state.contains(.fn)
+        case .option: state.contains(.option)
+        case .control: state.contains(.control)
+        case .shift: state.contains(.shift)
+        case .command: state.contains(.command)
+        }
+    }
 }
 
 public enum HapticStrength: Sendable {

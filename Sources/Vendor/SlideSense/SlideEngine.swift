@@ -56,14 +56,16 @@ public final class SlideEngine {
         case media
         case overlap(Edge)
         case corner
+        case waitingForKey
         case ignored
     }
 
     private struct Gesture {
+        let contactID: Int32
         var kind: Kind
-        var startX: Double
-        var startY: Double
-        var startTime: TimeInterval
+        let startX: Double
+        let startY: Double
+        let startTime: TimeInterval
         var lastX: Double
         var lastY: Double
         var lastSeen: TimeInterval
@@ -75,6 +77,7 @@ public final class SlideEngine {
     }
 
     private var gesture: Gesture?
+    private var waitingForLift = false
     private var lastCornerTap: TimeInterval = -10
     private var lastMediaTap: TimeInterval = -10
 
@@ -89,80 +92,95 @@ public final class SlideEngine {
 
     // MARK: - Frame processing
 
-    public func process(_ frame: TouchFrame) {
-        let config = configuration()
+    public func process(_ frame: TouchFrame, keys: ModifierState? = nil) {
         let active = frame.activeContacts
-
-        if var current = gesture {
-            if active.isEmpty {
-                current.lostFrames += 1
-                // A tap ends the moment the finger lifts; a slide survives a
-                // few dropped frames so it does not stop halfway (1.8 fix).
-                if !current.moved || current.lostFrames > 5 || frame.timestamp - current.lastSeen > 0.12 {
-                    finish(current, at: frame.timestamp, config: config)
-                    gesture = nil
-                } else {
-                    gesture = current
-                }
-                return
-            }
-
-            guard active.count == 1, let point = active.first else {
-                // Extra fingers mean the user wants a system gesture.
-                cancel(current)
+        if active.count > 1 {
+            // Do not turn the last finger of a system scroll or pinch into a new slide.
+            reset()
+            waitingForLift = true
+            return
+        }
+        if waitingForLift {
+            if active.isEmpty { waitingForLift = false }
+            return
+        }
+        let config = configuration()
+        guard let contact = active.first else {
+            guard var current = gesture else { return }
+            current.lostFrames += 1
+            // A slide can survive brief gaps in the contact stream.
+            if !current.moved || current.lostFrames > 5 || frame.timestamp - current.lastSeen > 0.12 {
+                finish(current, at: frame.timestamp, config: config)
                 gesture = nil
-                return
+            } else {
+                gesture = current
             }
-
-            current.lostFrames = 0
-            current.lastX = point.x
-            current.lastY = point.y
-            current.lastSeen = frame.timestamp
-            update(&current, point: CGPoint(x: point.x, y: point.y), now: frame.timestamp, config: config)
-            gesture = current
             return
         }
 
-        guard active.count == 1, let point = active.first else { return }
-        begin(point: CGPoint(x: point.x, y: point.y), now: frame.timestamp, config: config)
+        let state = keys ?? modifiers()
+        let held = config.requireModifier.isSatisfied(by: state)
+        guard var current = gesture, current.contactID == contact.id else {
+            // A second stroke can arrive before the first one's release timeout.
+            if let previous = gesture { cancel(previous) }
+            begin(contact, now: frame.timestamp, config: config, held: held)
+            return
+        }
+        if case .waitingForKey = current.kind {
+            // If the finger landed first, start at the position where the key went down.
+            if held { begin(contact, now: frame.timestamp, config: config, held: true) }
+            return
+        }
+        if case .ignored = current.kind { return }
+        guard held else {
+            reset()
+            waitingForLift = true
+            return
+        }
+
+        current.lostFrames = 0
+        current.lastX = contact.x
+        current.lastY = contact.y
+        current.lastSeen = frame.timestamp
+        let fine = config.preciseSliding || (config.fineControlWithModifiers && state.contains([.shift, .option]))
+        update(&current, point: CGPoint(x: contact.x, y: contact.y), config: config, steps: fine ? 64 : 16)
+        gesture = current
     }
 
     /// Drops any in-flight gesture (e.g. the app was disabled).
     public func reset() {
         if let current = gesture { cancel(current) }
         gesture = nil
+        waitingForLift = false
+        lastCornerTap = -10
+        lastMediaTap = -10
     }
 
     // MARK: - Gesture lifecycle
 
-    private func begin(point: CGPoint, now: TimeInterval, config: EngineConfiguration) {
-        guard ModifierState.modifierRequirementSatisfied(config.requireModifier, by: modifiers()) else {
-            gesture = makeGesture(kind: .ignored, point: point, now: now, level: 0, fine: false, config: config)
-            return
-        }
-
+    private func begin(_ contact: TouchContact, now: TimeInterval, config: EngineConfiguration, held: Bool) {
+        let point = CGPoint(x: contact.x, y: contact.y)
         let geometry = EdgeGeometry(edgeWidth: config.edgeWidth, bottomQuarterOnly: config.bottomQuarterOnly)
-        let fine = isFine(config: config)
-
-        if config.quickMuteEnabled, geometry.isQuickMuteCorner(point) {
-            gesture = makeGesture(kind: .corner, point: point, now: now, level: 0, fine: fine, config: config)
-            return
-        }
-
-        // In the bottom corners, defer the choice until the direction is clear.
         let side = geometry.side(at: point)
         let bottom = point.y <= geometry.edgeWidth && config.mediaStripEnabled
+        let corner = config.quickMuteEnabled && geometry.isQuickMuteCorner(point)
         let kind: Kind
-        if let side, bottom {
-            kind = .overlap(side)
+        if side == nil && !bottom && !corner {
+            kind = .ignored
+        } else if !held {
+            kind = .waitingForKey
+        } else if corner {
+            kind = .corner
         } else if let side {
-            kind = slider(on: side, config: config)
+            kind = bottom ? .overlap(side) : slider(on: side, config: config)
         } else {
-            kind = bottom ? .media : .ignored
+            kind = .media
         }
-        var level = 0.0
-        if case let .slider(_, _, start) = kind { level = start }
-        gesture = makeGesture(kind: kind, point: point, now: now, level: level, fine: fine, config: config)
+        gesture = Gesture(
+            contactID: contact.id, kind: kind, startX: contact.x, startY: contact.y, startTime: now,
+            lastX: contact.x, lastY: contact.y, lastSeen: now, moved: false,
+            emittedLevel: 0, lastStep: 0, consumed: false, lostFrames: 0
+        )
     }
 
     private func slider(on edge: Edge, config: EngineConfiguration) -> Kind {
@@ -171,14 +189,20 @@ public final class SlideEngine {
         return .slider(target: target, edge: edge, startLevel: level)
     }
 
-    private func update(_ gesture: inout Gesture, point: CGPoint, now: TimeInterval, config: EngineConfiguration) {
+    private func update(_ gesture: inout Gesture, point: CGPoint, config: EngineConfiguration, steps: Double) {
         let dx = point.x - gesture.startX
         let dy = point.y - gesture.startY
 
         switch gesture.kind {
         case let .overlap(edge):
-            guard max(abs(dx), abs(dy)) > 0.012 else { return }
-            gesture.kind = abs(dy) >= abs(dx) ? slider(on: edge, config: config) : .media
+            // Small sideways motion on touchdown must not steal a vertical slide.
+            if abs(dy) > 0.012 && abs(dy) >= abs(dx) {
+                gesture.kind = slider(on: edge, config: config)
+            } else if abs(dx) > 0.12 {
+                gesture.kind = .media
+            } else {
+                return
+            }
         case .corner:
             guard abs(dy) > 0.012, !config.bottomQuarterOnly else { return }
             gesture.kind = slider(on: .right, config: config)
@@ -186,14 +210,13 @@ public final class SlideEngine {
             break
         }
         if !gesture.moved, case let .slider(_, _, start) = gesture.kind {
-            let steps = isFine(config: config) ? 64.0 : 16.0
             gesture.emittedLevel = (start * steps).rounded() / steps
             gesture.lastStep = Int((start * steps).rounded())
         }
 
         switch gesture.kind {
         case let .slider(target, edge, startLevel):
-            guard abs(dy) > 0.006 else { return }
+            guard gesture.moved || abs(dy) > 0.006 else { return }
             if !gesture.moved {
                 gesture.moved = true
                 delegate?.slideEngine(self, didBeginSlide: target)
@@ -205,7 +228,6 @@ public final class SlideEngine {
             let raw = startLevel + (signedDy / span) * config.sensitivity
             let clamped = min(max(raw, 0), 1)
 
-            let steps = isFine(config: config) ? 64.0 : 16.0
             let snapped = (clamped * steps).rounded() / steps
 
             if snapped != gesture.emittedLevel {
@@ -229,7 +251,7 @@ public final class SlideEngine {
             if config.mediaStripReverse { forward.toggle() }
             delegate?.slideEngine(self, didRecognize: forward ? .next : .previous)
 
-        case .corner, .overlap, .ignored:
+        case .corner, .overlap, .waitingForKey, .ignored:
             break
         }
     }
@@ -265,7 +287,7 @@ public final class SlideEngine {
                 }
             }
 
-        case .ignored:
+        case .waitingForKey, .ignored:
             break
         }
     }
@@ -273,52 +295,6 @@ public final class SlideEngine {
     private func cancel(_ gesture: Gesture) {
         if case let .slider(target, _, _) = gesture.kind, gesture.moved {
             delegate?.slideEngine(self, didEndSlide: target, level: gesture.emittedLevel)
-        }
-    }
-
-    // MARK: - Helpers
-
-    private func makeGesture(
-        kind: Kind,
-        point: CGPoint,
-        now: TimeInterval,
-        level: Double,
-        fine: Bool,
-        config: EngineConfiguration
-    ) -> Gesture {
-        let steps = fine ? 64.0 : 16.0
-        return Gesture(
-            kind: kind,
-            startX: point.x,
-            startY: point.y,
-            startTime: now,
-            lastX: point.x,
-            lastY: point.y,
-            lastSeen: now,
-            moved: false,
-            emittedLevel: (level * steps).rounded() / steps,
-            lastStep: Int((level * steps).rounded()),
-            consumed: false,
-            lostFrames: 0
-        )
-    }
-
-    private func isFine(config: EngineConfiguration) -> Bool {
-        if config.preciseSliding { return true }
-        guard config.fineControlWithModifiers else { return false }
-        let state = modifiers()
-        return state.contains(.shift) && state.contains(.option)
-    }
-}
-
-private extension ModifierState {
-    /// Whether the user is holding whatever the setting asks for.
-    static func modifierRequirementSatisfied(_ requirement: ModifierRequirement, by available: ModifierState) -> Bool {
-        switch requirement {
-        case .none: return true
-        case .fn: return available.contains(.fn)
-        case .option: return available.contains(.option)
-        case .control: return available.contains(.control)
         }
     }
 }
