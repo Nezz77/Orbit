@@ -69,24 +69,15 @@ struct DownloadsView: View {
                     .foregroundStyle(.secondary)
 
                     HStack(spacing: 16) {
-                        Picker("Concurrent transfers", selection: $manager.maxConcurrent) {
-                            ForEach(1...5, id: \.self) { Text("\($0)").tag($0) }
-                        }
-                        .fixedSize()
-                        Picker("Connections per file", selection: $manager.connectionsPerFile) {
-                            ForEach(DownloadManager.connectionChoices, id: \.self) { count in
-                                Text(count == 1 ? "1 (Single)" : "\(count)").tag(count)
-                            }
-                        }
-                        .fixedSize()
-                        .help("Maximum parallel requests for each new or resumed direct download. Servers without byte ranges use one stream.")
+                        OrbitPicker("Concurrent transfers", selection: $manager.maxConcurrent, options: Array(1...5)) { String($0) }
+                            .fixedSize()
+                        OrbitPicker("Connections per file", selection: $manager.connectionsPerFile,
+                                    options: DownloadManager.connectionChoices) { $0 == 1 ? "1 (Single)" : String($0) }
+                            .fixedSize()
+                            .help("Maximum parallel requests for each new or resumed direct download. Servers without byte ranges use one stream.")
                         Spacer()
-                        Picker("Timeout", selection: $manager.timeoutSeconds) {
-                            ForEach([15, 30, 60, 120], id: \.self) { secs in
-                                Text("\(secs)s").tag(secs)
-                            }
-                        }
-                        .fixedSize()
+                        OrbitPicker("Timeout", selection: $manager.timeoutSeconds, options: [15, 30, 60, 120]) { "\($0)s" }
+                            .fixedSize()
                     }
                     .font(.caption)
                     .foregroundStyle(.secondary)

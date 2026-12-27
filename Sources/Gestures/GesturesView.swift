@@ -98,9 +98,7 @@ struct GesturesView: View {
                         VStack(alignment: .leading, spacing: 10) {
                             Toggle("Haptic feedback", isOn: $controller.haptics)
                             if controller.haptics {
-                                Picker("Haptic strength", selection: $controller.hapticStrength) {
-                                    ForEach(HapticLevel.allCases) { Text($0.rawValue).tag($0) }
-                                }
+                                OrbitPicker("Haptic strength", selection: $controller.hapticStrength)
                             }
                             Toggle("Show Liquid Glass HUD", isOn: $controller.showHUD)
                             Toggle("Double-tap top-right to mute", isOn: $controller.quickMute)
@@ -302,14 +300,8 @@ struct GestureKeyMenu: View {
     var compact = false
 
     var body: some View {
-        Menu {
-            Picker("Activation key", selection: $key) {
-                ForEach(ModifierRequirement.allCases) { option in
-                    Text(option.keyTitle).tag(option)
-                }
-            }
-            .pickerStyle(.inline)
-        } label: {
+        OrbitChoiceButton(title: "Gesture activation key", selection: $key,
+                          options: ModifierRequirement.allCases, name: \.keyTitle) {
             HStack(spacing: 6) {
                 if !compact { Image(systemName: "keyboard") }
                 Text(key == .none ? "No key" : "Hold \(key.keyTitle)")
@@ -318,8 +310,6 @@ struct GestureKeyMenu: View {
             .font(.system(size: compact ? 11 : 13, weight: .semibold))
             .fixedSize()
         }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
         .buttonStyle(.glass)
         .buttonBorderShape(.capsule)
         .controlSize(compact ? .small : .large)

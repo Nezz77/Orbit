@@ -76,6 +76,11 @@ struct PrompterView: View {
     @Bindable var prompter: PrompterModel
     @State private var importing = false
 
+    private static let languages: [(id: String, name: String)] = [
+        ("automatic", "System language"), ("en-US", "English (US)"), ("en-GB", "English (UK)"),
+        ("fr-FR", "French"), ("de-DE", "German"), ("ja-JP", "Japanese"), ("es-ES", "Spanish")
+    ]
+
     var body: some View {
         WorkspaceScroll {
             WorkspaceHeader(title: "Teleprompter", subtitle: "Write a script and read it from a window near your camera.") {
@@ -169,24 +174,15 @@ struct PrompterView: View {
                     HStack(alignment: .top, spacing: 22) {
                         VStack(alignment: .leading, spacing: 12) {
                             if prompter.autoScrollEnabled {
-                                Picker("Pace", selection: Binding(get: { prompter.mode }, set: prompter.selectMode)) {
-                                    Text(PromptMode.classic.title).tag(PromptMode.classic)
-                                    Text(PromptMode.voiceActivated.title).tag(PromptMode.voiceActivated)
-                                }
+                                OrbitPicker("Pace", selection: Binding(get: { prompter.mode }, set: prompter.selectMode),
+                                            options: [.classic, .voiceActivated], name: \.title)
                             }
-                            Picker("Placement", selection: $prompter.placement) {
-                                ForEach(PromptPlacement.allCases) { Text($0.rawValue).tag($0) }
-                            }
-                            .disabled(prompter.isPresenting || prompter.isPreparing)
+                            OrbitPicker("Placement", selection: $prompter.placement)
+                                .disabled(prompter.isPresenting || prompter.isPreparing)
                             if !prompter.autoScrollEnabled {
-                                Picker("Speech language", selection: $prompter.speechLanguage) {
-                                    Text("System language").tag("automatic")
-                                    Text("English (US)").tag("en-US")
-                                    Text("English (UK)").tag("en-GB")
-                                    Text("French").tag("fr-FR")
-                                    Text("German").tag("de-DE")
-                                    Text("Japanese").tag("ja-JP")
-                                    Text("Spanish").tag("es-ES")
+                                OrbitPicker("Speech language", selection: $prompter.speechLanguage,
+                                            options: Self.languages.map(\.id)) { id in
+                                    Self.languages.first { $0.id == id }?.name ?? id
                                 }
                                 .disabled(prompter.followsVoice && (prompter.isPlaying || prompter.isPreparing))
                             }
@@ -220,27 +216,17 @@ struct PrompterView: View {
                                 PromptFontSizeControl(model: prompter)
                                     .fixedSize()
                             }
-                            Picker("Font", selection: $prompter.fontFamily) {
-                                ForEach(PromptFontFamily.allCases) { Text($0.rawValue).tag($0) }
-                            }
-                            Picker("Highlight", selection: $prompter.fontColor) {
-                                ForEach(PromptFontColor.allCases) { Text($0.rawValue).tag($0) }
-                            }
-                            Picker("Alignment", selection: $prompter.textAlignment) {
-                                ForEach(PromptAlignment.allCases) { Text($0.rawValue).tag($0) }
-                            }
+                            OrbitPicker("Font", selection: $prompter.fontFamily)
+                            OrbitPicker("Highlight", selection: $prompter.fontColor)
+                            OrbitPicker("Alignment", selection: $prompter.textAlignment)
                             Slider(value: $prompter.overlayOpacity, in: 0.45...1.0, step: 0.05) {
                                 Text("Opacity \(Int((prompter.overlayOpacity * 100).rounded()))%")
                                     .monospacedDigit()
                                     .frame(width: 96, alignment: .leading)
                             }
                             .accessibilityLabel("Overlay opacity")
-                            Picker("Reading position", selection: $prompter.readingPosition) {
-                                ForEach(PromptReadingPosition.allCases) { Text($0.rawValue).tag($0) }
-                            }
-                            Picker("Unread brightness", selection: $prompter.cueBrightness) {
-                                ForEach(PromptCueBrightness.allCases) { Text($0.rawValue).tag($0) }
-                            }
+                            OrbitPicker("Reading position", selection: $prompter.readingPosition)
+                            OrbitPicker("Unread brightness", selection: $prompter.cueBrightness)
                             if prompter.placement != .fullscreen {
                                 Slider(value: $prompter.overlayWidth, in: 480...840, step: 20) {
                                     Text("Width \(Int(prompter.overlayWidth)) pt")
@@ -255,9 +241,7 @@ struct PrompterView: View {
                             }
                             Toggle("Mirror script", isOn: $prompter.mirrored)
                             if prompter.mirrored {
-                                Picker("Mirror axis", selection: $prompter.mirrorAxis) {
-                                    ForEach(PromptMirrorAxis.allCases) { Text($0.rawValue).tag($0) }
-                                }
+                                OrbitPicker("Mirror axis", selection: $prompter.mirrorAxis)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)

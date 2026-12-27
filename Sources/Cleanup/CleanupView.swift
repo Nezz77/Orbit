@@ -114,12 +114,10 @@ struct CleanupView: View {
     private var results: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Picker("Category", selection: $model.category) {
-                    Text("All categories").tag(nil as CleanupCategory?)
-                    ForEach(CleanupCategory.allCases) { Text($0.rawValue).tag(Optional($0)) }
+                OrbitPicker("Filter cleanup by category", selection: $model.category,
+                            options: [nil] + CleanupCategory.allCases.map(Optional.some), showsLabel: false) {
+                    $0?.rawValue ?? "All categories"
                 }
-                .labelsHidden()
-                .accessibilityLabel("Filter cleanup by category")
                 .frame(maxWidth: 220)
 
                 Spacer()

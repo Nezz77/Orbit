@@ -227,9 +227,8 @@ private struct Inspector: View {
             HStack {
                 Text("Scaling").font(.system(size: 14, weight: .medium))
                 Spacer()
-                Picker("Scaling", selection: $model.framing) {
-                    ForEach(Framing.allCases, id: \.self) { value in Text(value.rawValue).tag(value) }
-                }.pickerStyle(.menu).labelsHidden().controlSize(.large).frame(width: 156)
+                OrbitPicker("Scaling", selection: $model.framing, showsLabel: false)
+                    .controlSize(.large).frame(width: 156)
             }
             Spacer(minLength: 17)
             Button { model.apply() } label: {

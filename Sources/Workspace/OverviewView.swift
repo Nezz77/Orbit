@@ -54,11 +54,8 @@ struct OverviewView: View {
                     title: "Teleprompter",
                     page: .teleprompter
                 ) {
-                    Menu {
-                        ForEach(PromptPlacement.allCases) { placement in
-                            Button(placement.rawValue) { prompter.placement = placement }
-                        }
-                    } label: {
+                    OrbitChoiceButton(title: "Placement", selection: $prompter.placement,
+                                      options: PromptPlacement.allCases, name: \.rawValue) {
                         HStack(spacing: 4) {
                             Circle().fill(Color.orbitMint).frame(width: 6, height: 6)
                             Text(prompter.placement.rawValue)
@@ -66,7 +63,7 @@ struct OverviewView: View {
                         }
                         .font(.system(size: 11, weight: .medium))
                     }
-                    .menuStyle(.borderlessButton)
+                    .buttonStyle(.plain)
                     .fixedSize()
                     .disabled(prompter.isPresenting || prompter.isPreparing)
                 }
@@ -466,10 +463,8 @@ struct OverviewView: View {
 
                     Spacer(minLength: 0)
 
-                    Picker("Concurrent", selection: $downloads.maxConcurrent) {
-                        ForEach(1...5, id: \.self) { Text("Concurrent: \($0)").tag($0) }
-                    }
-                    .labelsHidden()
+                    OrbitPicker("Concurrent", selection: $downloads.maxConcurrent, options: Array(1...5),
+                                showsLabel: false) { "Concurrent: \($0)" }
                     .fixedSize()
                     .font(.system(size: 10))
                 }

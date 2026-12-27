@@ -208,7 +208,7 @@ struct NotchOverlayView: View {
         case .timer:
             NotchCard(padding: 5) {
                 VStack(spacing: 4) {
-                    TimerControls(activity: workspace.activity)
+                    TimerControls(activity: workspace.activity, inPanel: true)
                     Toggle("Play chime when timer finishes", isOn: Binding(
                         get: { workspace.activity.timerSoundEnabled },
                         set: { workspace.activity.timerSoundEnabled = $0 }
@@ -669,11 +669,8 @@ struct NotchSettingsView: View {
                     HStack {
                         OrbitSectionTitle(title: "Clipboard history")
                         Spacer()
-                        Picker("Max items", selection: $activity.clipboardLimit) {
-                            ForEach([10, 15, 25, 50], id: \.self) { count in
-                                Text("\(count) items").tag(count)
-                            }
-                        }
+                        OrbitPicker("Max items", selection: $activity.clipboardLimit,
+                                    options: [10, 15, 25, 50]) { "\($0) items" }
                         .fixedSize()
                         Toggle("Remember copied text", isOn: $activity.capturesClipboard)
                             .toggleStyle(OrbitSwitch())
@@ -726,7 +723,34 @@ struct NotchSettingsView: View {
 
 private struct TimerControls: View {
     let activity: NotchActivity
+    var inPanel = false
     @State private var customMinutes = 20
+    @State private var showingPresets = false
+
+    private var presets: some View {
+        ForEach([1, 5, 10, 15, 25, 30, 45, 60], id: \.self) { minutes in
+            Button(minutes == 1 ? "1 minute" : "\(minutes) minutes") {
+                showingPresets = false
+                activity.startTimer(minutes: minutes)
+            }
+        }
+    }
+
+    @ViewBuilder private var startButton: some View {
+        if inPanel {
+            // The nonactivating notch tracks the menu to stay open while the
+            // pointer leaves the panel. Keep keyboard focus in the user's app.
+            Menu("Start Timer", systemImage: "timer") { presets }
+        } else {
+            Button("Start Timer", systemImage: "timer") { showingPresets.toggle() }
+                .buttonStyle(.glass)
+                .popover(isPresented: $showingPresets) {
+                    VStack(alignment: .leading, spacing: 4) { presets }
+                        .buttonStyle(.accessoryBar)
+                        .padding(10)
+                }
+        }
+    }
 
     var body: some View {
         if activity.timerRunning {
@@ -744,16 +768,7 @@ private struct TimerControls: View {
             }
         } else {
             HStack(spacing: 8) {
-                Menu {
-                    ForEach([1, 5, 10, 15, 25, 30, 45, 60], id: \.self) { minutes in
-                        Button(minutes == 1 ? "1 minute" : "\(minutes) minutes") {
-                            activity.startTimer(minutes: minutes)
-                        }
-                    }
-                } label: {
-                    Label("Start Timer", systemImage: "timer")
-                }
-                .fixedSize()
+                startButton.fixedSize()
 
                 Stepper("\(customMinutes)m", value: $customMinutes, in: 1...120)
                     .fixedSize()
