@@ -39,13 +39,25 @@ Type or paste a script, or choose **Import Text…** for a plain-text file. Orbi
 
 | Mode | Behavior | Access |
 | --- | --- | --- |
-| Auto-scroll | Moves at the selected words per minute | No microphone needed |
-| Follow Speech | Matches spoken words to the script and highlights your position | Microphone and on-device Speech Recognition |
+| Fixed Speed | Moves at the selected words per minute | No microphone needed |
+| Follow Voice | Matches spoken words to the script and highlights your position | Microphone and on-device Speech Recognition |
 | Voice Activated | Scrolls during speech and pauses during silence | Microphone |
 
-For Follow Speech, choose the system language, US or UK English, French, German, Japanese or Spanish. Availability depends on the on-device recognizer for the selected language.
+**Notch** attaches the overlay to the top edge of the display with the camera cutout, even when the workspace is on another monitor. The status and progress sit on opposite sides of the camera. The script starts below it. Without a cutout, the overlay uses the top center of the current display.
 
-Adjust typeface, size, highlight color, alignment, reading position, unread text brightness, overlay size and opacity. For a mirror rig, flip the script horizontally, vertically or both. In the active overlay, **Space** pauses or resumes, the arrow buttons jump eight words in either direction, and **Esc** stops playback.
+Choose a control in **Playback** or on the live overlay. Orbit remembers the selection.
+
+- **Follow Voice** listens for the words in your script. Allow Microphone and Speech Recognition if prompted. When the header says **Listening**, start reading at the highlighted word. The script waits when you stop speaking.
+  - **Following** means Orbit is matching the script. Read words dim and the next word stays highlighted. Enclose silent stage directions in square brackets, like `[pause]`.
+  - If you skip a line, read a few consecutive words from the next passage. Orbit checks up to 32 spoken words ahead. If **Pick a line** appears, click the line you want to read in the overlay. You can also click a previous line to repeat it.
+- **Auto-scroll** advances at your chosen speed. Select **Fixed Speed** for continuous scrolling or **Voice Activated** to advance at that speed only while speaking.
+- Turn both off to read manually. Switching modes keeps your place. **Pause** stops playback and the microphone until you resume.
+
+For Follow Voice, choose the system language, US or UK English, French, German, Japanese or Spanish. Availability depends on the on-device recognizer for the selected language.
+
+Use the small and large **A** buttons at the top right of the overlay to resize the script as you read. Hold a button to keep changing the size, or use **Playback → Font size** (12–48 pt). Orbit remembers the size and wraps the words to fit the window. Full Screen scales the text up. Choose **Near Top** as the reading position to see more of the upcoming script.
+
+Adjust typeface, highlight color, alignment, unread text brightness, overlay size and opacity. For a mirror rig, flip the script horizontally, vertically or both. In the active overlay, **Space** pauses or resumes, the arrow buttons jump eight words in either direction, and **Esc** stops playback.
 
 ## Notch
 
@@ -66,12 +78,12 @@ Use **Notch Tabs** to hide tools you seldom use. Clipboard capture starts off an
 ## Trackpad
 
 1. Enable **Edge gestures** on Trackpad or Home.
-2. Choose **Option** (default), **Fn**, **Control** or **None** as the activation key.
-3. Hold the selected key and slide one finger vertically along the left edge for brightness or the right edge for volume. With **None**, slide without a key. **Swap Sides** reverses the assignments.
+2. Under **Trackpad → Gesture settings → Hold to activate**, choose **Option** (default), **Fn**, **Control**, **Shift**, **Command** or **No key**. The shortcuts on Home and in the Trackpad header use the same saved choice.
+3. Hold the selected key and slide one finger vertically along the left edge for brightness or the right edge for volume. You can also rest your finger on an edge first, then hold the key and slide. Releasing the key ends the slide. With **No key**, slide without a key. **Swap Sides** reverses the assignments.
 
 The animated guide follows your activation key, edge width, side assignments and direction. Use **Pause demo** to inspect a position. With Reduce Motion enabled, the arrows remain visible without animation. The demo does not change system levels.
 
-When **Bottom quarter only** is enabled, start in the lower quarter of a side. In a corner shared with the media strip, move vertically to adjust a level or horizontally to change tracks. Hold the activation key before touching down.
+When **Bottom quarter only** is enabled, start in the lower quarter of a side. In a corner shared with the media strip, move vertically to adjust a level or horizontally to change tracks. Lift all fingers after a multi-finger gesture before starting an edge slide.
 
 Adjust the edge width and sensitivity, limit activation to the bottom quarter, reverse vertical motion, freeze the pointer during slides or enable quarter steps. For fine control, hold **Shift + Option** while satisfying your chosen activation key. The on-screen level indicator and haptic strength are configurable.
 
@@ -92,6 +104,14 @@ Orbit skips incomplete measurements and rechecks item identity before moving fil
 
 Choose a destination folder, paste one HTTP or HTTPS URL per line and select **Add to Queue**. Direct file downloads work without extra software. The initial destination is your Downloads folder.
 
+### Parallel file downloads
+
+Orbit uses a [native Swift port](Sources/Vendor/Prism) of Prism’s Rust HTTP segment scheduler. The first request fetches up to 4 MiB and checks whether the server accepts byte ranges. On compatible servers Orbit starts up to four requests and can expand to eight by default. Idle workers split the largest remaining sections or help finish an unusually slow section. Orbit writes bytes at their final positions in one partial file, so there is no separate merge step.
+
+If the server ignores ranges, Orbit uses one stream. If a range is inconsistent or the file changes, Orbit restarts the transfer to avoid mixing versions. A busy server can cause Orbit to reduce parallelism. More connections can help when a server limits each stream individually. They cannot raise your network’s total bandwidth.
+
+For large files, pause and resume to apply a new connection limit. Orbit periodically saves progress and checks the server’s ETag or last modification date when resuming. Without either, it compares up to 64 KiB of saved data with the server. Video pages and streaming playlists still use the video tools below.
+
 ### Public video links
 
 Install the video tools once on each Mac using [Homebrew](https://brew.sh/).
@@ -111,6 +131,7 @@ Orbit looks in `/opt/homebrew/bin` and `/usr/local/bin`. Choose **Check again** 
 | Control | Behavior |
 | --- | --- |
 | Concurrent transfers | Run 1–5 transfers at once, initially 3. Eligible fragmented streams can fetch up to four fragments per transfer in parallel. |
+| Connections per file | Allow up to 1, 2, 4, 8, 16 or 32 simultaneous requests per direct download. The default is 8. Choose 1 for a single stream. |
 | Auto-start | When off, new entries wait in Paused until resumed. |
 | Sort by type | Places recognized files in Images, Videos, Audio, Archives, Installers or Documents. Other files stay in the destination folder. |
 | Timeout | Choose 15, 30, 60 or 120 seconds for network requests. |
@@ -139,12 +160,12 @@ Orbit preserves partial data when possible. A server may require a restart. Inte
 
 ## Permissions and local data
 
-Review permissions in **System Settings → Privacy & Security**. Enable Microphone for voice modes, Speech Recognition for Follow Speech and Accessibility for media keys. Auto-scroll and direct file downloads work without these permissions.
+Review permissions in **System Settings → Privacy & Security**. Enable Microphone for voice modes, Speech Recognition for Follow Voice and Accessibility for media keys. Fixed Speed and direct file downloads work without these permissions.
 
 | Location | Contents |
 | --- | --- |
 | `~/Library/Application Support/Orbit/Draft.txt` | Current teleprompter script |
-| `~/Library/Application Support/Orbit/Downloads/` | Queue.json with source URLs and paths, resume data, staged files and partial video transfers |
+| `~/Library/Application Support/Orbit/Downloads/` | Queue.json with source URLs and paths, .prismpart files, .prism.json checkpoints, resume data, staged files and partial video transfers |
 | Chosen download folder | Completed files |
 | `~/Library/Application Support/Orbit/Drift/` | Library.json, media copies, thumbnails, favorites and assignments, separate from standalone Drift |
 | `~/Library/Screen Savers/OrbitDrift.saver` | Per-user screen saver installed for Lock Screen or Both |
@@ -157,8 +178,9 @@ Treat the script, quick note and download history as private. URLs can include t
 | Symptom | Try this |
 | --- | --- |
 | Orbit is running but its window is missing | Select **Open Orbit** in the menu bar. Check **Hide Dock icon** in Settings. |
-| Follow Speech will not start | Check both voice permissions and try a supported on-device language. Auto-scroll works without speech recognition. |
+| Follow Voice will not start | Check both voice permissions and try a supported on-device language. Fixed Speed works without speech recognition. |
 | Edge slides do nothing | Check **Edge gestures** and touch the pad. If **Waiting for touch** persists, choose **Reconnect** or **Try Again**. If **Touch detected** appears, check the activation key, bottom-quarter setting and edge width. |
+| Levels jump or one gesture runs twice | Keep only one copy of Orbit running. A copy launched from Xcode can receive the same touches as an installed copy. |
 | Media buttons do nothing | Use **Allow Accessibility** in Orbit and check the app’s entry in macOS Accessibility settings. |
 | A site changes or the video extractor fails | Run `brew upgrade yt-dlp`, retry the public video URL and check the row’s error. Try Video page for embedded players. |
 | A download stalls or fails to save | Increase the timeout, lower concurrency or select an accessible destination on the affected row. |
@@ -193,11 +215,13 @@ In Xcode, open `Orbit.xcodeproj`, select **Orbit → My Mac** and choose **Produ
 
 Run these from the repository root. Run `Scripts/test-gestures.sh` to exercise the gesture recognizer in both unoptimized and optimized builds using synthetic contact frames. Check actual hardware separately with the Trackpad page’s touch indicator.
 
-The download test uses Python 3, the video tools above and a temporary localhost server with the bundled Moonrise clip. It checks queue limits, duplicate handling, pause/resume, file contents, unsupported pages and HLS assembly. It does not contact social platforms.
+The download test uses Python 3, the video tools above and a temporary localhost server with a generated binary file and the bundled Moonrise clip. It checks parallel requests, slow and dropped connections, server limits, malformed ranges, changed files, pause and resume across restarts, queue limits, duplicate handling, unsupported pages and HLS assembly. It compares the downloaded files byte for byte without contacting social platforms.
 
 ```sh
 Scripts/test-downloads.sh
 ```
+
+Run `Scripts/test-voice.sh` to test matching without a microphone or display. After building the Debug scheme, run `Scripts/test-teleprompter.sh` in a graphical session to check top-edge placement, resizing, manual scrolling, simulated speech transcripts, permission errors and resume behavior. The test shows a temporary script using isolated preferences.
 
 The Drift suite needs FFmpeg, a graphical session and a Debug build. It uses a temporary library and briefly displays test windows.
 
