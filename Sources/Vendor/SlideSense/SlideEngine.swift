@@ -54,6 +54,7 @@ public final class SlideEngine {
     private enum Kind {
         case slider(target: EdgeAction, edge: Edge, startLevel: Double)
         case media
+        case overlap(Edge)
         case corner
         case ignored
     }
@@ -148,47 +149,46 @@ public final class SlideEngine {
             return
         }
 
-        guard let edge = geometry.edge(at: point) else {
-            gesture = makeGesture(kind: .ignored, point: point, now: now, level: 0, fine: fine, config: config)
-            return
+        // In the bottom corners, defer the choice until the direction is clear.
+        let side = geometry.side(at: point)
+        let bottom = point.y <= geometry.edgeWidth && config.mediaStripEnabled
+        let kind: Kind
+        if let side, bottom {
+            kind = .overlap(side)
+        } else if let side {
+            kind = slider(on: side, config: config)
+        } else {
+            kind = bottom ? .media : .ignored
         }
+        var level = 0.0
+        if case let .slider(_, _, start) = kind { level = start }
+        gesture = makeGesture(kind: kind, point: point, now: now, level: level, fine: fine, config: config)
+    }
 
-        switch edge {
-        case .bottom:
-            guard config.mediaStripEnabled else {
-                gesture = makeGesture(kind: .ignored, point: point, now: now, level: 0, fine: fine, config: config)
-                return
-            }
-            gesture = makeGesture(kind: .media, point: point, now: now, level: 0, fine: fine, config: config)
-        case .left, .right:
-            let target = edge == .left ? config.leftEdge : config.rightEdge
-            let level = target == .volume ? config.currentVolume : config.currentBrightness
-            gesture = makeGesture(
-                kind: .slider(target: target, edge: edge, startLevel: level),
-                point: point,
-                now: now,
-                level: level,
-                fine: fine,
-                config: config
-            )
-        }
+    private func slider(on edge: Edge, config: EngineConfiguration) -> Kind {
+        let target = edge == .left ? config.leftEdge : config.rightEdge
+        let level = target == .volume ? config.currentVolume : config.currentBrightness
+        return .slider(target: target, edge: edge, startLevel: level)
     }
 
     private func update(_ gesture: inout Gesture, point: CGPoint, now: TimeInterval, config: EngineConfiguration) {
         let dx = point.x - gesture.startX
         let dy = point.y - gesture.startY
 
-        // Touching down inside the Quick Mute corner and then sliding is a
-        // volume/brightness slide, not a failed tap.
-        if case .corner = gesture.kind, abs(dy) > 0.012 {
-            let target = config.rightEdge
-            let level = target == .volume ? config.currentVolume : config.currentBrightness
+        switch gesture.kind {
+        case let .overlap(edge):
+            guard max(abs(dx), abs(dy)) > 0.012 else { return }
+            gesture.kind = abs(dy) >= abs(dx) ? slider(on: edge, config: config) : .media
+        case .corner:
+            guard abs(dy) > 0.012, !config.bottomQuarterOnly else { return }
+            gesture.kind = slider(on: .right, config: config)
+        default:
+            break
+        }
+        if !gesture.moved, case let .slider(_, _, start) = gesture.kind {
             let steps = isFine(config: config) ? 64.0 : 16.0
-            gesture.kind = .slider(target: target, edge: .right, startLevel: level)
-            gesture.emittedLevel = (level * steps).rounded() / steps
-            gesture.lastStep = Int((level * steps).rounded())
-            update(&gesture, point: point, now: now, config: config)
-            return
+            gesture.emittedLevel = (start * steps).rounded() / steps
+            gesture.lastStep = Int((start * steps).rounded())
         }
 
         switch gesture.kind {
@@ -229,7 +229,7 @@ public final class SlideEngine {
             if config.mediaStripReverse { forward.toggle() }
             delegate?.slideEngine(self, didRecognize: forward ? .next : .previous)
 
-        case .corner, .ignored:
+        case .corner, .overlap, .ignored:
             break
         }
     }
@@ -245,7 +245,7 @@ public final class SlideEngine {
                 delegate?.slideEngine(self, didEndSlide: target, level: gesture.emittedLevel)
             }
 
-        case .media:
+        case .media, .overlap:
             if isTap, config.tapToPlayEnabled {
                 if now - lastMediaTap < 0.45 {
                     lastMediaTap = -10

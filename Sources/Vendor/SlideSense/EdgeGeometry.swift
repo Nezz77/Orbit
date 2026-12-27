@@ -31,26 +31,13 @@ public struct EdgeGeometry: Sendable {
         self.cornerSize = cornerSize
     }
 
-    /// Which edge, if any, the point is close enough to.
-    ///
-    /// When a point sits in a corner the closest edge wins, so the bottom
-    /// strip never steals touches that are clearly on the left or right band.
-    public func edge(at point: CGPoint) -> Edge? {
-        let x = Double(point.x)
-        let y = Double(point.y)
-        guard (0...1).contains(x), (0...1).contains(y) else { return nil }
-
-        var candidates: [(edge: Edge, distance: Double)] = []
-        if x <= edgeWidth { candidates.append((.left, x)) }
-        if x >= 1 - edgeWidth { candidates.append((.right, 1 - x)) }
-        if y <= edgeWidth { candidates.append((.bottom, y)) }
-
-        guard let best = candidates.min(by: { $0.distance < $1.distance }) else { return nil }
-
-        if bottomQuarterOnly, best.edge != .bottom, y > 0.25 {
-            return nil
-        }
-        return best.edge
+    /// Side bands can overlap the media strip. The engine resolves direction.
+    public func side(at point: CGPoint) -> Edge? {
+        guard (0...1).contains(point.x), (0...1).contains(point.y),
+              !bottomQuarterOnly || point.y <= 0.25 else { return nil }
+        if point.x <= edgeWidth { return .left }
+        if point.x >= 1 - edgeWidth { return .right }
+        return nil
     }
 
     /// The top-right corner region used for Quick Mute.
