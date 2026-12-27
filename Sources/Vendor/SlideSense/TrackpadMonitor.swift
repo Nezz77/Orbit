@@ -190,7 +190,8 @@ public final class TrackpadMonitor {
     public var isRunning: Bool {
         stateLock.lock()
         defer { stateLock.unlock() }
-        return running
+        guard running, let library = MultitouchLibrary.shared else { return false }
+        return devices.contains { library.isRunning?($0) ?? true }
     }
 
     @discardableResult
@@ -207,13 +208,26 @@ public final class TrackpadMonitor {
             return false
         }
 
+        var started: [MTDeviceRef] = []
         for device in found {
             library.register(device, TouchRouter.callback)
             library.start(device, 0)
+            // Query the same handle we registered. Enumerating again yields new handles.
+            if library.isRunning?(device) == false {
+                library.unregister?(device, TouchRouter.callback)
+                library.stop?(device)
+            } else {
+                started.append(device)
+            }
+        }
+        guard !started.isEmpty else {
+            TouchRouter.setHandler(nil)
+            retainedList = nil
+            return false
         }
 
         stateLock.lock()
-        devices = found
+        devices = started
         running = true
         stateLock.unlock()
         return true

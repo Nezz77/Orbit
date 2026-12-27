@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import OSLog
 
 enum HapticLevel: String, CaseIterable, Identifiable {
     case light = "Light"
@@ -19,7 +20,10 @@ enum HapticLevel: String, CaseIterable, Identifiable {
 
 @MainActor @Observable
 final class GestureController: @preconcurrency SlideEngineDelegate {
+    private static let log = Logger(subsystem: "com.nezz77.orbit", category: "Trackpad")
     private(set) var isRunning = false
+    private(set) var hasReceivedTouch = false
+    private(set) var activeSlide: EdgeAction?
     private(set) var hasAccessibility = false
     private(set) var volume = 0.0
     private(set) var brightness = 0.0
@@ -120,8 +124,10 @@ final class GestureController: @preconcurrency SlideEngineDelegate {
             forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.updatePermissions()
-                self?.refreshLevels()
+                guard let self, self.started else { return }
+                self.updatePermissions()
+                self.refreshLevels()
+                if self.enabled && !self.monitor.isRunning { self.startTrackpadIfEnabled() }
             }
         }
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
@@ -199,7 +205,7 @@ final class GestureController: @preconcurrency SlideEngineDelegate {
         supportsBrightness = backlight.supportsPreciseControl || hasAccessibility
     }
 
-    func startTrackpadIfEnabled() {
+    func startTrackpadIfEnabled(retry: Bool = true) {
         stopTrackpad()
         guard enabled else { return }
         let run = generation
@@ -210,6 +216,13 @@ final class GestureController: @preconcurrency SlideEngineDelegate {
             }
         }
         isRunning = monitor.start()
+        if !isRunning { Self.log.error("Trackpad startup failed") }
+        if !isRunning && retry {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                guard let self, self.generation == run, self.enabled else { return }
+                self.startTrackpadIfEnabled(retry: false)
+            }
+        }
     }
 
     private func stopTrackpad() {
@@ -218,6 +231,8 @@ final class GestureController: @preconcurrency SlideEngineDelegate {
         pendingRelease = nil
         monitor.stop()
         isRunning = false
+        hasReceivedTouch = false
+        activeSlide = nil
         lastActive = false
         engine.reset()
         freezer.end()
@@ -226,6 +241,10 @@ final class GestureController: @preconcurrency SlideEngineDelegate {
 
     private func consume(_ frame: TouchFrame) {
         let touchCount = frame.activeContacts.count
+        if touchCount > 0 && !hasReceivedTouch {
+            hasReceivedTouch = true
+            Self.log.notice("Trackpad input confirmed")
+        }
         if touchCount == 1 && !lastActive { refreshLevels() }
         lastActive = touchCount > 0
         engine.process(frame)
@@ -272,13 +291,13 @@ final class GestureController: @preconcurrency SlideEngineDelegate {
         return config
     }
 
-    func slideEngine(_ engine: SlideEngine, didBeginSlide target: EdgeAction) {}
+    func slideEngine(_ engine: SlideEngine, didBeginSlide target: EdgeAction) { activeSlide = target }
 
     func slideEngine(_ engine: SlideEngine, didUpdateSlide target: EdgeAction, level: Double) {
         setLevel(level, for: target, displayHUD: true)
     }
 
-    func slideEngine(_ engine: SlideEngine, didEndSlide target: EdgeAction, level: Double) {}
+    func slideEngine(_ engine: SlideEngine, didEndSlide target: EdgeAction, level: Double) { activeSlide = nil }
 
     func slideEngine(_ engine: SlideEngine, didTick target: EdgeAction, level: Double) {
         if haptics, canAdjust(target) { Haptics.shared.tick(hapticStrength.strength) }
