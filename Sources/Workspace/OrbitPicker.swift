@@ -72,6 +72,8 @@ struct OrbitPicker<Value: Hashable>: View {
             }
             .buttonStyle(.glass)
             .buttonBorderShape(.capsule)
+            // Keep the accent on the label and chevrons only, even in a tinted window.
+            .tint(nil)
         }
     }
 }
