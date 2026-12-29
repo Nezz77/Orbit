@@ -133,16 +133,33 @@ struct Storage {
         media.appendingPathComponent(item.filename)
     }
 
+    func hasLockMovie(_ item: Wallpaper) -> Bool {
+        let file = lockMovie(item)
+        guard let info = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+              info.isRegularFile == true, let size = info.fileSize, size > 0,
+              FileManager.default.isReadableFile(atPath: file.path) else { return false }
+        if item.original, let expected = try? movie(item).resourceValues(forKeys: [.fileSizeKey]).fileSize {
+            return size == expected
+        }
+        return true
+    }
+
     // Keep a local copy for the screen saver even if the app moves or quits.
     func prepareLock(_ item: Wallpaper) throws {
         try prepare()
         let destination = lockMovie(item)
-        guard !FileManager.default.fileExists(atPath: destination.path) else { return }
-        guard item.original else { throw DriftError("This file is missing. Import it again to continue.") }
+        if hasLockMovie(item) { return }
+        guard item.original else { throw DriftError("The Lock Screen video is missing or unreadable. Import it again.") }
+        let fm = FileManager.default
+        let exists = fm.fileExists(atPath: destination.path)
+        if exists, try destination.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile != true {
+            throw DriftError("Check the Lock Screen video in the Drift media folder.")
+        }
         let temporary = media.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: temporary) }
-        try FileManager.default.copyItem(at: movie(item), to: temporary)
-        try FileManager.default.moveItem(at: temporary, to: destination)
+        defer { try? fm.removeItem(at: temporary) }
+        try fm.copyItem(at: movie(item), to: temporary)
+        if exists { _ = try fm.replaceItemAt(destination, withItemAt: temporary) }
+        else { try fm.moveItem(at: temporary, to: destination) }
     }
 
     func discard(_ item: Wallpaper) {

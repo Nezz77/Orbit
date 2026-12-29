@@ -36,6 +36,10 @@ struct DriftWindowView: View {
         .environment(\.colorScheme, .dark)
         .foregroundStyle(.white)
         .tint(Color.lavender)
+        .onAppear { model.refreshLockStatus() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            model.refreshLockStatus()
+        }
         .overlay {
             if dropping {
                 ZStack {
@@ -120,15 +124,21 @@ struct DriftWindowView: View {
             ForEach([Destination.desktop, .lock], id: \.self) { destination in
                 let choice = destination == .desktop ? model.library.desktop : model.library.lock
                 let name = model.library.item(choice?.id)?.name
+                let pending = destination == .lock && model.needsLockSetup
                 Button {
                     model.selectCurrent(destination)
-                    if destination == .lock && name != nil { model.sheet = .setup }
+                    if destination == .lock && choice != nil { model.sheet = .setup }
                 } label: {
                     HStack(spacing: 7) {
                         Image(systemName: destination.symbol)
                         Text(destination.rawValue)
-                        Text(name ?? "System").foregroundStyle(name == nil ? Color.soft : Color.lavender)
-                            .lineLimit(1).truncationMode(.middle)
+                        if pending {
+                            Label("Finish setup", systemImage: "exclamationmark.circle")
+                                .foregroundStyle(Color.orbitAmber)
+                        } else {
+                            Text(name ?? "System").foregroundStyle(name == nil ? Color.soft : Color.lavender)
+                                .lineLimit(1).truncationMode(.middle)
+                        }
                     }.contentShape(Rectangle())
                 }
                 .help(destination == .lock ? "Lock Screen setup" : "View desktop selection")
@@ -316,13 +326,18 @@ private struct Preferences: View {
             }
             VStack(alignment: .leading, spacing: 10) {
                 if !setup { Label("Lock Screen", systemImage: "lock") }
-                if let item = model.library.item(model.library.lock?.id) {
-                    Text("Saved for Drift · " + item.name).foregroundStyle(Color.lavender).lineLimit(2)
+                if let choice = model.library.lock {
+                    if let item = model.library.item(choice.id) {
+                        Text(item.name).font(.headline).foregroundStyle(Color.lavender).lineLimit(2)
+                    }
+                    lockStatus
+                    if model.needsLockSetup && model.lockStatus != .needsRepair {
+                        Text(ScreenSaverSetup.instructions)
+                    }
                 } else {
                     Text("Choose Lock Screen or Both and click Set Wallpaper to install the Orbit Drift screen saver for your account.")
                 }
-                Text(ScreenSaverSetup.instructions)
-                Text("Drift plays while macOS shows the screen saver. The password prompt and startup login screen are controlled by macOS.")
+                Text("The video plays while the screen saver runs. macOS can show the desktop wallpaper at the password prompt and startup.")
                     .foregroundStyle(Color.soft)
                 if !setup, model.library.lock != nil {
                     Button("Reset Lock Screen…") { model.requestReset(.lock) }
@@ -343,19 +358,47 @@ private struct Preferences: View {
             if let error = model.problem { Text(error).foregroundStyle(.orange).onDisappear { model.problem = nil } }
             HStack(spacing: 10) {
                 Spacer()
-                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
-                Button { dismiss(); ScreenSaverSetup.openSettings() } label: {
-                    Label("Open " + ScreenSaverSetup.settingsName, systemImage: "arrow.up.right")
-                        .font(.system(size: 14, weight: .semibold)).padding(.horizontal, 16).frame(height: 34)
-                }.buttonStyle(SoftButton(primary: true))
+                if model.needsLockSetup && model.lockStatus != .needsRepair {
+                    Button("Check again") { model.refreshLockStatus() }
+                    openScreenSaver.keyboardShortcut(.defaultAction)
+                } else {
+                    Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+                    openScreenSaver
+                }
             }
         }
+        .onAppear { model.refreshLockStatus() }
         .font(.system(size: 14))
         .fixedSize(horizontal: false, vertical: true)
         .padding(26)
         .frame(width: 446)
         .background(Color.ink)
         .environment(\.colorScheme, .dark)
+    }
+
+    private var openScreenSaver: some View {
+        Button { ScreenSaverSetup.openSettings() } label: {
+            Label("Open " + ScreenSaverSetup.settingsName, systemImage: "arrow.up.right")
+                .font(.system(size: 14, weight: .semibold)).padding(.horizontal, 16).frame(height: 34)
+        }.buttonStyle(SoftButton(primary: true))
+    }
+
+    @ViewBuilder private var lockStatus: some View {
+        switch model.lockStatus {
+        case .selected:
+            Label("Orbit Drift is selected in macOS", systemImage: "checkmark.circle.fill")
+                .foregroundStyle(Color.orbitMint)
+        case .notSelected:
+            Label("macOS is using another screen saver.", systemImage: "exclamationmark.circle")
+                .foregroundStyle(Color.orbitAmber)
+        case .mixed:
+            Text("Some displays or Spaces use a different screen saver. Check each one where you want Drift.")
+        case .unknown, nil:
+            Text("Orbit couldn’t verify the macOS selection. Check that Orbit Drift is selected.")
+        case .needsRepair:
+            Text("The screen saver or its video is missing or unreadable.")
+            Button("Repair Lock Screen") { model.repairLock() }
+        }
     }
 }
 

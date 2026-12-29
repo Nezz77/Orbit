@@ -17,6 +17,7 @@ final class DriftModel: ObservableObject {
     let files: Storage
     let saver: ScreenSaverSetup
     @Published private(set) var library = Library()
+    @Published private(set) var lockStatus: ScreenSaverSetup.Status?
     @Published var selection = Wallpaper.collection[0]
     @Published var target = Destination.desktop
     @Published var framing = Framing.fill
@@ -39,6 +40,7 @@ final class DriftModel: ObservableObject {
         self.saver = saver
         do {
             library = try files.read()
+            refreshLockStatus()
             if let choice = library.desktop, let item = library.item(choice.id) {
                 select(item)
                 try startDesktop(item, framing: choice.framing)
@@ -162,29 +164,62 @@ final class DriftModel: ObservableObject {
         desktop.set(files.movie(item), framing: framing)
     }
 
+    var needsLockSetup: Bool { library.lock != nil && lockStatus != .selected }
+
+    func refreshLockStatus() {
+        let status: ScreenSaverSetup.Status?
+        if let choice = library.lock {
+            if let item = library.item(choice.id), files.hasLockMovie(item) {
+                status = saver.status()
+            } else {
+                status = .needsRepair
+            }
+        } else {
+            status = nil
+        }
+        if status != lockStatus { lockStatus = status }
+    }
+
+    private func prepareSaver(for item: Wallpaper) throws {
+        try files.prepareLock(item)
+        try saver.install()
+    }
+
+    func repairLock() {
+        guard let item = library.item(library.lock?.id) else {
+            problem = "Choose a new Lock Screen video in the library."
+            return
+        }
+        do {
+            try prepareSaver(for: item)
+            notifySaver()
+            refreshLockStatus()
+        } catch { problem = error.localizedDescription }
+    }
+
     func apply() {
         do {
             guard FileManager.default.isReadableFile(atPath: files.movie(selection).path) else {
                 throw DriftError("The wallpaper file is missing. Import it again.")
             }
-            let needsSetup = target != .desktop &&
-                (library.lock == nil || !FileManager.default.fileExists(atPath: saver.destination.path))
-            if target != .desktop {
-                try files.prepareLock(selection)
-                try saver.install()
-            }
+            if target != .desktop { try prepareSaver(for: selection) }
             var next = library
             next.assign(selection, to: target, framing: framing)
             try persist(next)
             if target != .lock { try startDesktop(selection, framing: framing) }
-            if target != .desktop { notifySaver() }
-            if needsSetup { sheet = .setup }
-            else {
-                switch target {
-                case .desktop: message("Desktop wallpaper set")
-                case .lock: message("Lock Screen video saved for Drift")
-                case .both: message("Desktop set and Lock Screen video saved")
+            if target != .desktop {
+                notifySaver()
+                refreshLockStatus()
+                if needsLockSetup {
+                    notice = nil
+                    sheet = .setup
+                    return
                 }
+            }
+            switch target {
+            case .desktop: message("Desktop wallpaper set")
+            case .lock: message("Orbit Drift screen saver updated")
+            case .both: message("Desktop and screen saver updated")
             }
         } catch { problem = error.localizedDescription }
     }
@@ -214,7 +249,10 @@ final class DriftModel: ObservableObject {
                 desktop.set(nil)
                 paused = false
             }
-            if destination != .desktop { notifySaver() }
+            if destination != .desktop {
+                notifySaver()
+                refreshLockStatus()
+            }
             if sheet == .reset { sheet = nil }
             switch destination {
             case .desktop: message("System wallpaper restored")

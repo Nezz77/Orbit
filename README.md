@@ -162,7 +162,9 @@ Orbit preserves partial data when possible. A server may require a restart. Inte
 
 **Desktop** loops silent video behind the icons on all connected displays. Closing the window keeps playback running. Pause, resume or restore the system desktop from the menu bar. Quitting Orbit stops desktop playback.
 
-**Lock Screen** installs the Orbit Drift screen saver for your account. In **System Settings → Wallpaper → Screen Saver**, choose **Custom** and select **Orbit Drift** under **Other**. Playback appears while the screen saver runs. macOS controls the password prompt and startup login screen.
+**Lock Screen** and **Both** install the Orbit Drift screen saver for your account. To activate it, click **Open Screen Saver**. In **System Settings → Wallpaper → Screen Saver**, choose **Custom** and select **Orbit Drift** under **Other**. Return to Orbit to check the selection. The video plays while the screen saver runs. macOS controls the password prompt and startup login screen.
+
+If you still see your usual wallpaper, click **Finish setup** in Drift’s bottom bar. Orbit checks the macOS selection on return and when you click **Check again**. If macOS uses different screen savers on different displays or Spaces, check each one. If Orbit can’t verify the selection, use the preview in System Settings. **Repair Lock Screen** reinstalls a missing saver or restores a missing or truncated built-in video. For a missing import, import the original again and apply it. Orbit only reads the macOS wallpaper settings. Your system wallpaper and screen saver choices stay under your control.
 
 **Reset Wallpaper** restores the selected target and keeps imports and favorites. For a lock screen reset, first switch to another screen saver in System Settings, then confirm the change in Drift. To remove an imported file, use its library context menu. Drift deletes its own copy and leaves the original intact.
 
@@ -192,7 +194,7 @@ Treat the script, quick note and download history as private. URLs can include t
 | Media buttons do nothing | Use **Allow Accessibility** in Orbit and check the app’s entry in macOS Accessibility settings. |
 | A site changes or the video extractor fails | Run `brew upgrade yt-dlp`, retry the public video URL and check the row’s error. Try Video page for embedded players. |
 | A download stalls or fails to save | Increase the timeout, lower concurrency or select an accessible destination on the affected row. |
-| Drift shows the system lock screen | Check that Orbit Drift is the selected screen saver and that the saver has started. |
+| Drift shows the system lock screen | Click **Finish setup** in Drift and select **Orbit Drift** under **Custom → Other**. Test the preview in Screen Saver settings. The password prompt may still show the system wallpaper. |
 
 ## Build from source
 
