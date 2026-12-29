@@ -63,6 +63,8 @@ Adjust typeface, highlight color, alignment, unread text brightness, overlay siz
 
 Turn on **Show notch**. Select **On hover** and adjust the delay, or choose **On click**. Auto shape follows the display cutout and uses a pill on displays without one. You can also force Notch or Dynamic Island Pill, adjust dimensions and corner radii, and toggle Liquid Glass, minimal mode and haptics.
 
+Drag **Width** or **Height** to see the expanded panel resize immediately. It stays open while you drag, then resumes your usual hover or click behavior. **Minimalistic mode** remembers its own dimensions. The compact panel stays aligned with the camera. The corner radius sliders apply to the Notch shape.
+
 | Tab | What you can do |
 | --- | --- |
 | Home | Choose whether to show battery, timer, active downloads, CPU and media controls. Use previous, play/pause and next for media. |
@@ -241,6 +243,8 @@ Scripts/test-downloads.sh
 ```
 
 Run `Scripts/test-voice.sh` to test matching without a microphone or display. After building the Debug scheme, run `Scripts/test-teleprompter.sh` in a graphical session to check top-edge placement, resizing, manual scrolling, simulated speech transcripts, permission errors and resume behavior. The test shows a temporary script using isolated preferences.
+
+Run `Scripts/test-notch.sh` after the same Debug build to check live panel resizing, camera alignment, preview dismissal and separate size preferences for each mode.
 
 The Drift suite needs FFmpeg, a graphical session and a Debug build. It uses a temporary library and briefly displays test windows.
 
