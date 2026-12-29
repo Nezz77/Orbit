@@ -16,45 +16,54 @@ public enum Edge: String, Codable, CaseIterable, Sendable {
     }
 }
 
+/// Fractions of the entire pad, measured from a bottom corner.
+public struct EdgeArea: Equatable, Sendable {
+    public static let widthRange = 0.10...0.35
+    public static let heightRange = 0.10...1.0
+
+    public let width: Double
+    public let height: Double
+
+    public init(width: Double = 0.18, height: Double = 1) {
+        self.width = width.isFinite ? min(max(width, Self.widthRange.lowerBound), Self.widthRange.upperBound) : 0.18
+        self.height = height.isFinite ? min(max(height, Self.heightRange.lowerBound), Self.heightRange.upperBound) : 1
+    }
+}
+
 /// Pure geometry helpers. All input points are normalised to 0…1.
-public struct EdgeGeometry: Sendable {
-    /// Width of the edge band as a fraction of the trackpad dimension.
-    public var edgeWidth: Double
-    /// Restrict the left/right edges to the lower quarter of the trackpad.
-    public var bottomQuarterOnly: Bool
-    /// Size of the top-right corner used for Quick Mute.
+public struct EdgeGeometry: Equatable, Sendable {
+    public var left: EdgeArea
+    public var right: EdgeArea
+    public var mediaStripHeight: Double
     public var cornerSize: Double
 
-    public init(edgeWidth: Double = 0.18, bottomQuarterOnly: Bool = false, cornerSize: Double = 0.16) {
-        self.edgeWidth = min(max(edgeWidth, 0.05), 0.45)
-        self.bottomQuarterOnly = bottomQuarterOnly
+    public init(left: EdgeArea = EdgeArea(), right: EdgeArea = EdgeArea(),
+                mediaStripHeight: Double = 0.18, cornerSize: Double = 0.16) {
+        self.left = left
+        self.right = right
+        self.mediaStripHeight = mediaStripHeight
         self.cornerSize = cornerSize
     }
 
     /// Side bands can overlap the media strip. The engine resolves direction.
     public func side(at point: CGPoint) -> Edge? {
-        guard (0...1).contains(point.x), (0...1).contains(point.y),
-              !bottomQuarterOnly || point.y <= 0.25 else { return nil }
-        if point.x <= edgeWidth { return .left }
-        if point.x >= 1 - edgeWidth { return .right }
+        guard (0...1).contains(point.x), (0...1).contains(point.y) else { return nil }
+        if point.x <= left.width && point.y <= left.height { return .left }
+        if point.x >= 1 - right.width && point.y <= right.height { return .right }
         return nil
     }
 
-    /// The top-right corner region used for Quick Mute.
+    /// Quick mute stays available even when the right slide area is shorter.
     public func isQuickMuteCorner(_ point: CGPoint) -> Bool {
-        let x = Double(point.x)
-        let y = Double(point.y)
-        return x >= 1 - cornerSize && y >= 1 - cornerSize
+        point.x >= 1 - cornerSize && point.y >= 1 - cornerSize
     }
 
     /// The span of trackpad travel that maps onto a full 0…1 change.
     public func travelSpan(for edge: Edge) -> Double {
         switch edge {
-        case .bottom:
-            return 0.75 * max(edgeWidth, 0.08)
-        case .left, .right:
-            let usable = bottomQuarterOnly ? 0.25 : 1.0
-            return 0.75 * usable
+        case .bottom: return 0.75 * max(mediaStripHeight, 0.08)
+        case .left: return 0.75 * left.height
+        case .right: return 0.75 * right.height
         }
     }
 }

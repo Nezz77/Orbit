@@ -53,8 +53,12 @@ final class GestureController: @preconcurrency SlideEngineDelegate {
     var mediaStrip = UserDefaults.standard.bool(forKey: "trackpad.mediaStrip") {
         didSet { defaults.set(mediaStrip, forKey: "trackpad.mediaStrip") }
     }
-    var bottomOnly = UserDefaults.standard.bool(forKey: "trackpad.bottomOnly") {
-        didSet { defaults.set(bottomOnly, forKey: "trackpad.bottomOnly") }
+    var areas = GestureAreas(defaults: .standard) {
+        didSet {
+            guard areas != oldValue else { return }
+            areas.save(to: defaults)
+            if activeSlide != nil { resetGesture() }
+        }
     }
     var showHUD = UserDefaults.standard.object(forKey: "trackpad.showHUD") as? Bool ?? true {
         didSet {
@@ -73,9 +77,6 @@ final class GestureController: @preconcurrency SlideEngineDelegate {
             defaults.set(modifier.rawValue, forKey: "trackpad.modifier")
             if oldValue != modifier { resetGesture() }
         }
-    }
-    var edgeWidth: Double = min(0.30, max(0.10, UserDefaults.standard.object(forKey: "trackpad.edgeWidth") as? Double ?? 0.18)) {
-        didSet { defaults.set(edgeWidth, forKey: "trackpad.edgeWidth") }
     }
     var sensitivity: Double = min(2.0, max(0.5, UserDefaults.standard.object(forKey: "trackpad.sensitivity") as? Double ?? 1.0)) {
         didSet { defaults.set(sensitivity, forKey: "trackpad.sensitivity") }
@@ -310,8 +311,7 @@ final class GestureController: @preconcurrency SlideEngineDelegate {
         var config = EngineConfiguration()
         config.leftEdge = left
         config.rightEdge = right
-        config.edgeWidth = edgeWidth
-        config.bottomQuarterOnly = bottomOnly
+        config.geometry = areas.geometry
         config.sensitivity = sensitivity
         config.currentVolume = volume
         config.currentBrightness = brightness

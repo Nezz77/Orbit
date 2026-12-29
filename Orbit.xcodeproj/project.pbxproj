@@ -36,6 +36,7 @@
 		4BA2E3585799C16A65CB9935 /* BrightnessController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 667F1410EB28853668D5AF32 /* BrightnessController.swift */; };
 		4BAE6C3BA827DE9307230E70 /* Wallpapers in Resources */ = {isa = PBXBuildFile; fileRef = 9CC26ACABA848A6F74095EAD /* Wallpapers */; };
 		4F9C0A7C1483EE8F99767EEF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A5B4B23C0EAADC09B98F34AF /* Assets.xcassets */; };
+		52781F5796301C279305E397 /* GestureAreas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01AD506D46E059E147451955 /* GestureAreas.swift */; };
 		5A63FB60A82F3B00F50D1BFA /* SpeechTextAlignment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F5E7974223931234E9E3B79 /* SpeechTextAlignment.swift */; };
 		5D0A0534FABA17308B08ECDB /* CleanupEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CDD6748FAAF3FF62E280533 /* CleanupEngine.swift */; };
 		5FA121B4AD1FBC56111C76CE /* Licenses in Resources */ = {isa = PBXBuildFile; fileRef = DF106E0C9532EF6B71B623BA /* Licenses */; };
@@ -86,6 +87,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		01AD506D46E059E147451955 /* GestureAreas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureAreas.swift; sourceTree = "<group>"; };
 		01B835D5C31B59EF797EFAF4 /* OverviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewView.swift; sourceTree = "<group>"; };
 		026C8DC46B778ED97533A9B0 /* PrompterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrompterView.swift; sourceTree = "<group>"; };
 		059E70E11FF0858579D881A0 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
@@ -225,6 +227,7 @@
 		69E9AE54940EFA10BC5750EF /* Gestures */ = {
 			isa = PBXGroup;
 			children = (
+				01AD506D46E059E147451955 /* GestureAreas.swift */,
 				12A62E68F740DC285AAB65F5 /* GestureController.swift */,
 				F69AC2FE628D667A1BD3F749 /* GesturesView.swift */,
 				4829E3C17E51DE37F4BD12BC /* LevelHUD.swift */,
@@ -472,6 +475,7 @@
 				81C52D171BA31E2ED913FA02 /* DownloadsView.swift in Sources */,
 				2BB8B38986B57F06BFA5A5AD /* DriftControls.swift in Sources */,
 				2998FF070D8AF0E435B64CA7 /* EdgeGeometry.swift in Sources */,
+				52781F5796301C279305E397 /* GestureAreas.swift in Sources */,
 				3B06A57738536B85C05D7E80 /* GestureController.swift in Sources */,
 				76C8E1CC8026518662C1D8D0 /* GestureTypes.swift in Sources */,
 				751D79D303CFF4CF86EFC4AE /* GesturesView.swift in Sources */,

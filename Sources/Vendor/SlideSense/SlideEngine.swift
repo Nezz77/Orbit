@@ -5,8 +5,7 @@ import Foundation
 public struct EngineConfiguration: Equatable, Sendable {
     public var leftEdge: EdgeAction = .brightness
     public var rightEdge: EdgeAction = .volume
-    public var edgeWidth: Double = 0.18
-    public var bottomQuarterOnly: Bool = false
+    public var geometry = EdgeGeometry()
     public var sensitivity: Double = 1.0
     public var currentBrightness: Double = 0.5
     public var currentVolume: Double = 0.5
@@ -160,9 +159,9 @@ public final class SlideEngine {
 
     private func begin(_ contact: TouchContact, now: TimeInterval, config: EngineConfiguration, held: Bool) {
         let point = CGPoint(x: contact.x, y: contact.y)
-        let geometry = EdgeGeometry(edgeWidth: config.edgeWidth, bottomQuarterOnly: config.bottomQuarterOnly)
+        let geometry = config.geometry
         let side = geometry.side(at: point)
-        let bottom = point.y <= geometry.edgeWidth && config.mediaStripEnabled
+        let bottom = point.y <= geometry.mediaStripHeight && config.mediaStripEnabled
         let corner = config.quickMuteEnabled && geometry.isQuickMuteCorner(point)
         let kind: Kind
         if side == nil && !bottom && !corner {
@@ -204,7 +203,9 @@ public final class SlideEngine {
                 return
             }
         case .corner:
-            guard abs(dy) > 0.012, !config.bottomQuarterOnly else { return }
+            // A mute tap can become a slide only if it started inside the right area.
+            let origin = CGPoint(x: gesture.startX, y: gesture.startY)
+            guard abs(dy) > 0.012, config.geometry.side(at: origin) == .right else { return }
             gesture.kind = slider(on: .right, config: config)
         default:
             break
@@ -222,8 +223,7 @@ public final class SlideEngine {
                 delegate?.slideEngine(self, didBeginSlide: target)
             }
 
-            let geometry = EdgeGeometry(edgeWidth: config.edgeWidth, bottomQuarterOnly: config.bottomQuarterOnly)
-            let span = geometry.travelSpan(for: edge)
+            let span = config.geometry.travelSpan(for: edge)
             let signedDy = config.flipVerticalEdges ? -dy : dy
             let raw = startLevel + (signedDy / span) * config.sensitivity
             let clamped = min(max(raw, 0), 1)

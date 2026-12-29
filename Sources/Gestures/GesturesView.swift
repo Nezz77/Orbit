@@ -37,7 +37,12 @@ struct GesturesView: View {
             OrbitCard {
                 VStack(alignment: .leading, spacing: 15) {
                     HStack {
-                        OrbitSectionTitle(title: "Edge controls")
+                        VStack(alignment: .leading, spacing: 4) {
+                            OrbitSectionTitle(title: "Edge controls")
+                            Text("Start a slide anywhere in a colored area.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                         Spacer()
                         if controller.enabled && controller.isRunning {
                             Label(controller.activeSlide?.label ?? (controller.hasReceivedTouch ? "Touch detected" : "Waiting for touch"),
@@ -47,10 +52,17 @@ struct GesturesView: View {
                             Button("Reconnect") { controller.startTrackpadIfEnabled() }
                                 .buttonStyle(.glass)
                         }
+                        Toggle("Link sides", isOn: Binding(
+                            get: { controller.areas.linked },
+                            set: { controller.areas.setLinked($0) }
+                        ))
+                        .toggleStyle(OrbitSwitch())
+                        .help("Adjust both sides together. Linking copies the left area to the right.")
                         Button("Swap Sides", systemImage: "arrow.left.arrow.right") { controller.swapped.toggle() }
                             .buttonStyle(.glass)
                     }
                     TrackpadIllustration(controller: controller)
+                    Divider()
                     HStack(spacing: 24) {
                         levelControl(controller.left)
                         levelControl(controller.right)
@@ -78,17 +90,11 @@ struct GesturesView: View {
                     Divider()
                     HStack(alignment: .top, spacing: 25) {
                         VStack(alignment: .leading, spacing: 10) {
-                            Slider(value: $controller.edgeWidth, in: 0.10...0.30, step: 0.02) {
-                                Text("Edge width \(Int((controller.edgeWidth * 100).rounded()))%")
-                                    .monospacedDigit()
-                                    .frame(width: 112, alignment: .leading)
-                            }
                             Slider(value: $controller.sensitivity, in: 0.5...2.0, step: 0.1) {
                                 Text("Sensitivity \(controller.sensitivity.formatted(.number.precision(.fractionLength(1))))×")
                                     .monospacedDigit()
                                     .frame(width: 112, alignment: .leading)
                             }
-                            Toggle("Bottom quarter only", isOn: $controller.bottomOnly)
                             Toggle("Flip vertical slide direction", isOn: $controller.flipVerticalEdges)
                             Toggle("Freeze pointer while sliding", isOn: $controller.freezePointer)
                             Toggle("Quarter-step movement", isOn: $controller.precise)
@@ -104,6 +110,10 @@ struct GesturesView: View {
                             Toggle("Double-tap top-right to mute", isOn: $controller.quickMute)
                             Toggle("Bottom edge media controls", isOn: $controller.mediaStrip)
                             if controller.mediaStrip {
+                                Slider(value: $controller.areas.mediaStripHeight, in: GestureAreas.mediaHeightRange, step: 0.01) {
+                                    Text("Strip height \(controller.areas.mediaStripHeight.formatted(.percent))")
+                                        .monospacedDigit()
+                                }
                                 Toggle("Reverse media strip direction", isOn: $controller.mediaStripReverse)
                                 Toggle("Double-tap bottom edge to play/pause", isOn: $controller.tapToPlay)
                             }
@@ -169,21 +179,25 @@ private struct TrackpadIllustration: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || pausedAt != nil)) { context in
-                let time = max(0, (pausedAt ?? context.date).timeIntervalSince(started)) / 3.6
-                let step = reduceMotion ? .left : steps[Int(time) % steps.count]
-                let phase = time.truncatingRemainder(dividingBy: 1)
-                let progress = (1 - cos(2 * .pi * phase)) / 2
-                HStack(spacing: 20) {
-                    legend(.left, action: controller.left, active: step == .left)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
+            HStack(spacing: 20) {
+                areaControls(.left, action: controller.left)
+                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || pausedAt != nil)) { context in
+                    let time = max(0, (pausedAt ?? context.date).timeIntervalSince(started)) / 3.6
+                    let step = reduceMotion ? .left : steps[Int(time) % steps.count]
+                    let phase = time.truncatingRemainder(dividingBy: 1)
+                    let progress = (1 - cos(2 * .pi * phase)) / 2
                     pad(step, progress: progress, phase: phase)
-                    legend(.right, action: controller.right, active: step == .right)
-                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .accessibilityHidden(true)
+                areaControls(.right, action: controller.right)
             }
-            .accessibilityHidden(true)
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Text("Both edges")
+                    .foregroundStyle(.secondary)
+                heightButton("Bottom quarter only", height: 0.25)
+                heightButton("Bottom half", height: 0.5)
+                heightButton("Full height", height: 1)
+                Spacer()
                 if !reduceMotion {
                     Button {
                         if let pause = pausedAt {
@@ -199,43 +213,92 @@ private struct TrackpadIllustration: View {
                     .buttonStyle(.glass)
                     .controlSize(.small)
                 }
-                Text(controller.bottomOnly ? "Start in the bottom quarter of either side." : "Start inside a colored edge.")
-                    .foregroundStyle(.secondary)
             }
             .font(.caption)
+            .controlSize(.small)
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Left edge controls \(controller.left.label). Right edge controls \(controller.right.label). Slide \(controller.flipVerticalEdges ? "down" : "up") to increase.")
     }
 
-    private func legend(_ edge: Edge, action: EdgeAction, active: Bool) -> some View {
+    private func heightButton(_ title: String, height: Double) -> some View {
+        let geometry = controller.areas.geometry
+        let selected = geometry.left.height == height && geometry.right.height == height
+        return Button {
+            controller.areas.setBothHeights(height)
+        } label: {
+            HStack(spacing: 4) {
+                if selected { Image(systemName: "checkmark").accessibilityHidden(true) }
+                Text(title)
+            }
+        }
+            .buttonStyle(.glass)
+            .buttonBorderShape(.capsule)
+            .tint(selected ? Color.orbitAccent : nil)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .help("Set both starting areas to \(height.formatted(.percent)) of the trackpad height, measured from the bottom.")
+    }
+
+    private func areaControls(_ edge: Edge, action: EdgeAction) -> some View {
         let tint: Color = action == .brightness ? .orbitAmber : .orbitBlue
-        return VStack(alignment: edge == .left ? .trailing : .leading, spacing: 6) {
-            Text(edge.label).font(.caption).foregroundStyle(.secondary)
-            Label(action.label, systemImage: action.symbolName)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(tint)
+        let area = edge == .left ? controller.areas.geometry.left : controller.areas.geometry.right
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label(action.label, systemImage: action.symbolName)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(tint)
+                Spacer()
+                Text(edge.label).font(.caption).foregroundStyle(.secondary)
+            }
+            areaSlider("Height", edge: edge, value: area.height, range: EdgeArea.heightRange, step: 0.05) { height in
+                controller.areas.setArea(EdgeArea(width: area.width, height: height), for: edge)
+            }
+            areaSlider("Width", edge: edge, value: area.width, range: EdgeArea.widthRange, step: 0.01) { width in
+                controller.areas.setArea(EdgeArea(width: width, height: area.height), for: edge)
+            }
             Text(controller.flipVerticalEdges ? "↓ Increase   ↑ Decrease" : "↑ Increase   ↓ Decrease")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            Capsule().fill(tint.opacity(active && !reduceMotion ? 1 : 0.16))
-                .frame(width: 36, height: 3)
         }
+        .tint(tint)
+        .frame(maxWidth: 295)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func areaSlider(_ title: String, edge: Edge, value: Double, range: ClosedRange<Double>,
+                            step: Double, update: @escaping (Double) -> Void) -> some View {
+        HStack(spacing: 8) {
+            Text(title).frame(width: 40, alignment: .leading).accessibilityHidden(true)
+            Slider(value: Binding(get: { value }, set: { update(($0 * 100).rounded() / 100) }),
+                   in: range, step: step)
+                .accessibilityLabel("\(edge.label) \(title.lowercased())")
+                .accessibilityValue(value.formatted(.percent))
+            Text(value.formatted(.percent))
+                .monospacedDigit()
+                .frame(width: 36, alignment: .trailing)
+                .accessibilityHidden(true)
+        }
+        .font(.callout)
     }
 
     private func pad(_ step: Step, progress: Double, phase: Double) -> some View {
         let width = 252.0, height = 154.0
-        let band = width * controller.edgeWidth
-        let length = controller.bottomOnly ? height / 4 : height
+        let geometry = controller.areas.geometry
+        let middleWidth = width * (1 - geometry.left.width - geometry.right.width)
+        let middleOffset = width * (geometry.left.width - geometry.right.width) / 2
+        let stripHeight = height * geometry.mediaStripHeight
         let left = step == .left
+        let area = left ? geometry.left : geometry.right
+        let band = width * area.width
+        let length = height * area.height
         let action = left ? controller.left : controller.right
         let tint: Color = action == .brightness ? .orbitAmber : .orbitBlue
         let tap = step == .mute || step == .play
         let key = controller.modifier == .none ? "One finger" : "Hold " + controller.modifier.label
         return ZStack {
             RoundedRectangle(cornerRadius: 20).fill(.primary.opacity(0.045))
-            HStack(spacing: 0) {
+            HStack(alignment: .bottom, spacing: 0) {
                 ForEach([Edge.left, .right], id: \.self) { side in
+                    let zone = side == .left ? geometry.left : geometry.right
                     let target = side == .left ? controller.left : controller.right
                     let color: Color = target == .brightness ? .orbitAmber : .orbitBlue
                     if side == .right { Spacer() }
@@ -243,21 +306,24 @@ private struct TrackpadIllustration: View {
                         .fill(color.opacity(0.17))
                         .overlay {
                             Image(systemName: "arrow.up.arrow.down")
-                                .font(.caption.bold()).foregroundStyle(color)
+                                .font(.system(size: zone.height < 0.15 ? 8 : 11, weight: .bold))
+                                .foregroundStyle(color)
                         }
-                        .frame(width: band - 6, height: length - 6)
+                        .frame(width: width * zone.width - 6, height: height * zone.height - 6)
                 }
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
             .padding(3)
             if controller.mediaStrip {
-                Capsule().fill(Color.orbitAccent.opacity(0.26))
-                    .frame(width: width - 2 * band - 10, height: 12)
-                    .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 7)
+                RoundedRectangle(cornerRadius: 10).fill(Color.orbitAccent.opacity(0.26))
+                    .frame(width: middleWidth - 6, height: stripHeight - 6)
+                    .offset(x: middleOffset)
+                    .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 3)
             }
             VStack(spacing: 6) {
                 Text(key).font(.system(size: 11, weight: .bold))
-                    .padding(.horizontal, 9).padding(.vertical, 4)
+                    .lineLimit(1).minimumScaleFactor(0.72)
+                    .padding(.horizontal, 5).padding(.vertical, 4)
                     .background(.primary.opacity(0.09), in: .capsule)
                 if reduceMotion {
                     Text("Slide vertically")
@@ -271,11 +337,18 @@ private struct TrackpadIllustration: View {
                 }
             }
             .font(.system(size: 11, weight: .medium))
+            .multilineTextAlignment(.center)
+            .frame(width: middleWidth)
+            .offset(x: middleOffset)
             if !reduceMotion {
-                let x = step == .mute ? width - 19 : step == .play ? width / 2 :
-                    step == .media ? width * (0.34 + progress * 0.32) : left ? band / 2 : width - band / 2
-                let y = step == .mute ? 18 : step == .play || step == .media ? height - 13 :
-                    height - 9 - (length - 18) * progress
+                let mediaCenter = width / 2 + middleOffset
+                let swipe = min(width * 0.32, middleWidth - 28)
+                let x = step == .mute ? width - 19 : step == .play ? mediaCenter :
+                    step == .media ? mediaCenter + (progress - 0.5) * swipe : left ? band / 2 : width - band / 2
+                let bottomInset = min(10, length * 0.6)
+                let topInset = min(10, length * 0.12)
+                let y = step == .mute ? 18 : step == .play || step == .media ? height - stripHeight / 2 :
+                    height - bottomInset - (length - bottomInset - topInset) * progress
                 // Two distinct contacts 250 ms apart, inside the engine’s double-tap window.
                 let seconds = (phase * 3.6).truncatingRemainder(dividingBy: 1.8)
                 let distance = min(abs(seconds - 0.45), abs(seconds - 0.70))

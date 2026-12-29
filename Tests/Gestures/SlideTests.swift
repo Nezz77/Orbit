@@ -16,7 +16,8 @@ import Foundation
         let recorder = SlideTests()
         engine.delegate = recorder
         var config = EngineConfiguration()
-        config.bottomQuarterOnly = true
+        let quarter = EdgeArea(height: 0.25)
+        config.geometry = EdgeGeometry(left: quarter, right: quarter)
         config.mediaStripEnabled = false
         engine.configuration = { config }
         engine.modifiers = { [] }
@@ -54,7 +55,7 @@ import Foundation
         precondition(recorder.levels.isEmpty)
         stroke(0.10, 0.45, 0, 0.2)
         precondition(recorder.levels.isEmpty)
-        config.bottomQuarterOnly = false
+        config.geometry = EdgeGeometry()
         config.requireModifier = .option
         stroke(0.10, 0.45, 0, 0.2)
         precondition(recorder.levels.isEmpty)
@@ -70,6 +71,85 @@ import Foundation
         precondition(recorder.commands == [.mute])
         print("Trackpad slide, activation, media and tap checks passed")
         checkContactChanges()
+        checkSavedAreas()
+
+        config = EngineConfiguration()
+        config.mediaStripEnabled = false
+        config.geometry.left = EdgeArea(width: 0.12, height: 0.60)
+        config.geometry.right = EdgeArea(width: 0.28, height: 0.85)
+        let geometry = config.geometry
+        precondition(geometry.side(at: CGPoint(x: 0.12, y: 0.60)) == .left)
+        precondition(geometry.side(at: CGPoint(x: 0.72, y: 0.85)) == .right)
+        // A valid start stays active when the slide crosses the top of the area.
+        stroke(0.11, 0.55, 0, 0.1125)
+        precondition(recorder.levels == [.brightness: 0.75])
+        stroke(0.75, 0.8, 0, 0.159375)
+        precondition(recorder.levels == [.volume: 0.75])
+        for (x, y) in [(0.13, 0.4), (0.05, 0.61), (0.71, 0.50), (0.95, 0.86), (0.5, 0.5)] {
+            stroke(x, y, 0, -0.15)
+            precondition(recorder.levels.isEmpty && recorder.commands.isEmpty)
+        }
+        // Quick mute can still be tapped outside the right gesture area.
+        stroke(0.95, 0.95, 0, 0)
+        stroke(0.95, 0.95, 0, 0)
+        precondition(recorder.commands == [.mute])
+        config.geometry.right = EdgeArea(width: 0.10, height: 1)
+        stroke(0.87, 0.95, 0, -0.2)
+        precondition(recorder.levels.isEmpty)
+        stroke(0.95, 0.95, 0, -0.1875)
+        precondition(recorder.levels == [.volume: 0.25])
+        config.leftEdge = .volume
+        config.rightEdge = .brightness
+        stroke(0.11, 0.55, 0, -0.1125)
+        precondition(recorder.levels == [.volume: 0.25])
+        config.geometry.left = EdgeArea(width: 0.35, height: 0.10)
+        config.mediaStripEnabled = true
+        stroke(0.32, 0.04, 0, 0.0375)
+        precondition(recorder.levels == [.volume: 1.0] && recorder.commands.isEmpty)
+        stroke(0.32, 0.04, -0.2, 0)
+        precondition(recorder.commands == [.next] && recorder.levels.isEmpty)
+        stroke(0.32, 0.13, 0, 0.15)
+        precondition(recorder.levels.isEmpty && recorder.commands.isEmpty)
+        print("Independent side boundaries, travel, quick mute, swapped actions and media overlap passed")
+    }
+
+    static func checkSavedAreas() {
+        let suite = "OrbitAreaTests-" + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let initial = GestureAreas(defaults: defaults)
+        precondition(initial.linked && initial.geometry == EdgeGeometry())
+        defaults.set(true, forKey: "trackpad.bottomOnly")
+        defaults.set(0.22, forKey: "trackpad.edgeWidth")
+        var areas = GestureAreas(defaults: defaults)
+        precondition(areas.geometry.left == EdgeArea(width: 0.22, height: 0.25))
+        precondition(areas.geometry.right == areas.geometry.left)
+        let linked = EdgeArea(width: 0.30, height: 0.70)
+        areas.setArea(linked, for: .right)
+        precondition(areas.geometry.left == linked && areas.geometry.right == linked)
+        areas.setLinked(false)
+        let separate = EdgeArea(width: 0.10, height: 0.35)
+        areas.setArea(separate, for: .left)
+        precondition(areas.geometry.left == separate && areas.geometry.right == linked)
+        areas.save(to: defaults)
+        precondition(GestureAreas(defaults: defaults) == areas)
+        for height in [0.25, 0.5, 1.0] {
+            areas.setBothHeights(height)
+            precondition(areas.geometry.left == EdgeArea(width: 0.10, height: height))
+            precondition(areas.geometry.right == EdgeArea(width: 0.30, height: height))
+            precondition(!areas.linked && areas.geometry.mediaStripHeight == 0.22)
+        }
+        areas.setLinked(true)
+        precondition(areas.geometry.left == areas.geometry.right)
+        areas.mediaStripHeight = 0.13
+        precondition(areas.geometry.left == EdgeArea(width: 0.10, height: 1))
+        precondition(areas.geometry.mediaStripHeight == 0.13)
+        areas.save(to: defaults)
+        precondition(GestureAreas(defaults: defaults) == areas)
+        precondition(EdgeArea(width: 0, height: 3) == EdgeArea(width: 0.1, height: 1))
+        precondition(EdgeArea(width: 0.9, height: -1) == EdgeArea(width: 0.35, height: 0.1))
+        precondition(EdgeArea(width: .nan, height: .infinity) == EdgeArea())
+        print("Gesture area defaults, migration, persistence, linked editing and presets passed")
     }
 
     static func checkContactChanges() {
@@ -106,8 +186,8 @@ import Foundation
         }
 
         config.requireModifier = .none
-        config.edgeWidth = 0.12
-        config.bottomQuarterOnly = true
+        let quarter = EdgeArea(width: 0.12, height: 0.25)
+        config.geometry = EdgeGeometry(left: quarter, right: quarter, mediaStripHeight: 0.12)
         config.sensitivity = 0.7
         config.preciseSliding = true
         config.flipVerticalEdges = true
