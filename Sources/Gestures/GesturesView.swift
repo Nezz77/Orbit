@@ -2,6 +2,7 @@ import SwiftUI
 
 struct GesturesView: View {
     @Bindable var controller: GestureController
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         WorkspaceScroll {
@@ -24,6 +25,7 @@ struct GesturesView: View {
                         .foregroundStyle(Color.orbitAmber)
                     Button("Try Again") { controller.startTrackpadIfEnabled() }
                         .buttonStyle(.glass)
+                        .tint(nil)
                 }
             }
 
@@ -51,6 +53,7 @@ struct GesturesView: View {
                                 .foregroundStyle(controller.hasReceivedTouch ? Color.orbitMint : .secondary)
                             Button("Reconnect") { controller.startTrackpadIfEnabled() }
                                 .buttonStyle(.glass)
+                                .tint(nil)
                         }
                         Toggle("Link sides", isOn: Binding(
                             get: { controller.areas.linked },
@@ -58,8 +61,18 @@ struct GesturesView: View {
                         ))
                         .toggleStyle(OrbitSwitch())
                         .help("Adjust both sides together. Linking copies the left area to the right.")
-                        Button("Swap Sides", systemImage: "arrow.left.arrow.right") { controller.swapped.toggle() }
-                            .buttonStyle(.glass)
+                        Button { controller.swapped.toggle() } label: {
+                            Label {
+                                Text("Swap Sides")
+                            } icon: {
+                                Image(systemName: "arrow.left.arrow.right")
+                                    .rotationEffect(.degrees(controller.swapped && !reduceMotion ? 180 : 0))
+                                    .animation(reduceMotion ? nil : .smooth(duration: 0.32), value: controller.swapped)
+                            }
+                        }
+                        .buttonStyle(.glass)
+                        .buttonBorderShape(.capsule)
+                        .tint(nil)
                     }
                     TrackpadIllustration(controller: controller)
                     Divider()
@@ -123,6 +136,7 @@ struct GesturesView: View {
                     if controller.mediaStrip && !controller.hasAccessibility {
                         Button("Allow Accessibility for Media Keys…") { controller.requestAccessibility() }
                             .buttonStyle(.glass)
+                            .tint(nil)
                     }
                 }
             }
@@ -211,6 +225,8 @@ private struct TrackpadIllustration: View {
                               systemImage: pausedAt == nil ? "pause.fill" : "play.fill")
                     }
                     .buttonStyle(.glass)
+                    .buttonBorderShape(.capsule)
+                    .tint(nil)
                     .controlSize(.small)
                 }
             }
@@ -226,16 +242,21 @@ private struct TrackpadIllustration: View {
         return Button {
             controller.areas.setBothHeights(height)
         } label: {
-            HStack(spacing: 4) {
-                if selected { Image(systemName: "checkmark").accessibilityHidden(true) }
-                Text(title)
-            }
+            Text(title)
+                .padding(.leading, selected ? 14 : 7)
+                .padding(.trailing, selected ? 0 : 7)
+                .overlay(alignment: .leading) {
+                    Image(systemName: "checkmark")
+                        .opacity(selected ? 1 : 0)
+                        .accessibilityHidden(true)
+                }
         }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.capsule)
-            .tint(selected ? Color.orbitAccent : nil)
-            .accessibilityAddTraits(selected ? .isSelected : [])
-            .help("Set both starting areas to \(height.formatted(.percent)) of the trackpad height, measured from the bottom.")
+        .buttonStyle(.glass)
+        .buttonBorderShape(.capsule)
+        .tint(selected ? .indigo : nil)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: selected)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .help("Set both starting areas to \(height.formatted(.percent)) of the trackpad height, measured from the bottom.")
     }
 
     private func areaControls(_ edge: Edge, action: EdgeAction) -> some View {
@@ -385,6 +406,7 @@ struct GestureKeyMenu: View {
         }
         .buttonStyle(.glass)
         .buttonBorderShape(.capsule)
+        .tint(nil)
         .controlSize(compact ? .small : .large)
         .accessibilityLabel("Gesture activation key")
         .accessibilityValue(key.label)
