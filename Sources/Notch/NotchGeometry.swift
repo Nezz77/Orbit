@@ -16,8 +16,7 @@ struct NotchGeometry: Equatable {
         leftAreaWidth: CGFloat?,
         rightAreaWidth: CGFloat?,
         expandedWidth: CGFloat = 640,
-        expandedHeight: CGFloat = 200,
-        minimalistic: Bool = false
+        expandedHeight: CGFloat = 200
     ) {
         self.displayFrame = displayFrame
         let availableWidth = displayFrame.width
@@ -35,11 +34,9 @@ struct NotchGeometry: Equatable {
 
         let compactWidth = min(availableWidth, hasCutout ? cutoutWidth + 124 : 222)
         compactSize = CGSize(width: compactWidth, height: hasCutout ? safeTop : 32)
-        let targetWidth = minimalistic ? min(440, expandedWidth) : expandedWidth
-        let targetHeight = minimalistic ? min(130, expandedHeight) : expandedHeight
         expandedSize = CGSize(
-            width: min(availableWidth - 20, max(400, targetWidth)),
-            height: compactSize.height + targetHeight
+            width: min(availableWidth - 20, max(400, expandedWidth)),
+            height: compactSize.height + expandedHeight
         )
     }
 

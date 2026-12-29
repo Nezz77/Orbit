@@ -10,12 +10,12 @@ extension NSScreen {
 
 extension NotchGeometry {
     @MainActor
-    init(screen: NSScreen, expandedWidth: CGFloat = 640, expandedHeight: CGFloat = 200, minimalistic: Bool = false) {
+    init(screen: NSScreen, expandedWidth: CGFloat = 640, expandedHeight: CGFloat = 200) {
         self.init(
             displayFrame: screen.frame, safeTop: screen.safeAreaInsets.top,
             leftAreaWidth: screen.auxiliaryTopLeftArea?.width,
             rightAreaWidth: screen.auxiliaryTopRightArea?.width,
-            expandedWidth: expandedWidth, expandedHeight: expandedHeight, minimalistic: minimalistic
+            expandedWidth: expandedWidth, expandedHeight: expandedHeight
         )
     }
 }
@@ -24,6 +24,8 @@ extension NotchGeometry {
 final class NotchPresentation {
     var geometry: NotchGeometry
     var isExpanded = false
+    var isPreviewingSize = false
+    var showsControls: Bool { isExpanded || isPreviewingSize }
 
     init(geometry: NotchGeometry) {
         self.geometry = geometry
@@ -48,30 +50,66 @@ final class NotchPanelController {
     private var menuObservers: [NSObjectProtocol] = []
     private var trackingMenu: NSMenu?
     private var hoverTask: Task<Void, Never>?
+    private var previewTask: Task<Void, Never>?
+    private var isEditingSize = false
     private var isHovering = false
     private var opensOnHover = true
     private var hoverDelay = 0.12
     private var expandedWidth: CGFloat = 640
     private var expandedHeight: CGFloat = 200
-    private var minimalistic = false
 
     func configure(
         opensOnHover: Bool,
         hoverDelay: Double,
         expandedWidth: Double,
-        expandedHeight: Double,
-        minimalistic: Bool
+        expandedHeight: Double
     ) {
-        let sizeChanged = self.expandedWidth != expandedWidth || self.expandedHeight != expandedHeight || self.minimalistic != minimalistic
+        let sizeChanged = self.expandedWidth != expandedWidth || self.expandedHeight != expandedHeight
         let interactionChanged = self.opensOnHover != opensOnHover || self.hoverDelay != hoverDelay
         guard sizeChanged || interactionChanged else { return }
         self.opensOnHover = opensOnHover
         self.hoverDelay = hoverDelay
         self.expandedWidth = expandedWidth
         self.expandedHeight = expandedHeight
-        self.minimalistic = minimalistic
         cancelHover()
-        if sizeChanged && isEnabled { position() }
+        if sizeChanged && isEnabled {
+            previewSize()
+            position()
+        } else {
+            updatePointer()
+        }
+    }
+
+    func setSizeEditing(_ editing: Bool) {
+        guard presentation != nil else { return }
+        isEditingSize = editing
+        previewSize()
+    }
+
+    func previewSize() {
+        guard let presentation else { return }
+        if !presentation.isPreviewingSize {
+            cancelHover()
+            presentation.isPreviewingSize = true
+            panel?.ignoresMouseEvents = true
+        }
+        previewTask?.cancel()
+        previewTask = nil
+        // Hold through pauses in a drag. Keyboard changes and mouse-up get a short preview.
+        guard !isEditingSize else { return }
+        previewTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(700))
+            guard !Task.isCancelled else { return }
+            self?.endSizePreview()
+        }
+    }
+
+    func endSizePreview() {
+        previewTask?.cancel()
+        previewTask = nil
+        isEditingSize = false
+        guard let presentation, presentation.isPreviewingSize else { return }
+        presentation.isPreviewingSize = false
         updatePointer()
     }
 
@@ -99,6 +137,7 @@ final class NotchPanelController {
     }
 
     private func dismissPanel() {
+        endSizePreview()
         cancelHover()
         for monitor in pointerMonitors { NSEvent.removeMonitor(monitor) }
         pointerMonitors.removeAll()
@@ -122,19 +161,13 @@ final class NotchPanelController {
             dismissPanel()
             return
         }
-        let geometry = NotchGeometry(
-            screen: screen,
-            expandedWidth: expandedWidth,
-            expandedHeight: expandedHeight,
-            minimalistic: minimalistic
-        )
+        let geometry = NotchGeometry(screen: screen, expandedWidth: expandedWidth, expandedHeight: expandedHeight)
 
         if let panel, let presentation {
             if presentation.geometry != geometry {
                 cancelHover()
-                presentation.isExpanded = false
                 presentation.geometry = geometry
-                panel.setFrame(geometry.windowFrame, display: true)
+                panel.setFrame(geometry.windowFrame, display: true, animate: false)
             }
         } else if let root {
             let presentation = NotchPresentation(geometry: geometry)
@@ -191,7 +224,7 @@ final class NotchPanelController {
     }
 
     private func updatePointer() {
-        guard let panel, let presentation else { return }
+        guard let panel, let presentation, !presentation.isPreviewingSize else { return }
         let point = NSEvent.mouseLocation
         let geometry = presentation.geometry
         let expanded = presentation.isExpanded

@@ -82,6 +82,30 @@ enum NotchShapeStyle: String, CaseIterable, Identifiable {
     }
 }
 
+struct NotchDimensions {
+    let minimalistic: Bool
+    let widthRange: ClosedRange<Double>
+    let heightRange: ClosedRange<Double>
+    var width: Double
+    var height: Double
+
+    init(minimalistic: Bool, defaults: UserDefaults) {
+        self.minimalistic = minimalistic
+        widthRange = minimalistic ? 400...600 : 460...800
+        heightRange = minimalistic ? 130...200 : 160...280
+        // Preserve existing standard preferences and the original 440 × 130 minimal preset.
+        let savedWidth = defaults.object(forKey: minimalistic ? "notch.minimalWidth" : "notch.width") as? Double
+        let savedHeight = defaults.object(forKey: minimalistic ? "notch.minimalHeight" : "notch.height") as? Double
+        width = min(widthRange.upperBound, max(widthRange.lowerBound, savedWidth ?? (minimalistic ? 440 : 640)))
+        height = min(heightRange.upperBound, max(heightRange.lowerBound, savedHeight ?? (minimalistic ? 130 : 200)))
+    }
+
+    func save(to defaults: UserDefaults) {
+        defaults.set(width, forKey: minimalistic ? "notch.minimalWidth" : "notch.width")
+        defaults.set(height, forKey: minimalistic ? "notch.minimalHeight" : "notch.height")
+    }
+}
+
 enum NotchTab: String, CaseIterable, Identifiable {
     case home = "Home"
     case shelf = "Shelf"
@@ -120,7 +144,7 @@ final class WorkspaceModel {
     let cleanup = CleanupModel()
     let drift = DriftModel()
     let downloads = DownloadManager()
-    private let notchPanel = NotchPanelController()
+    let notchPanel = NotchPanelController()
 
     var appearance: OrbitAppearance {
         didSet {
@@ -207,28 +231,29 @@ final class WorkspaceModel {
         didSet { defaults.set(notchUseLiquidGlass, forKey: "notch.liquidGlass") }
     }
     var notchMinimalistic: Bool {
-        didSet {
-            defaults.set(notchMinimalistic, forKey: "notch.minimalistic")
-            applyNotchInteraction()
+        get { notchDimensions.minimalistic }
+        set {
+            defaults.set(newValue, forKey: "notch.minimalistic")
+            notchDimensions = NotchDimensions(minimalistic: newValue, defaults: defaults)
         }
     }
-    var notchWidth: Double {
+    var notchDimensions: NotchDimensions {
         didSet {
-            defaults.set(notchWidth, forKey: "notch.width")
-            applyNotchInteraction()
-        }
-    }
-    var notchHeight: Double {
-        didSet {
-            defaults.set(notchHeight, forKey: "notch.height")
+            notchDimensions.save(to: defaults)
             applyNotchInteraction()
         }
     }
     var notchTopRadius: Double {
-        didSet { defaults.set(notchTopRadius, forKey: "notch.topRadius") }
+        didSet {
+            defaults.set(notchTopRadius, forKey: "notch.topRadius")
+            notchPanel.previewSize()
+        }
     }
     var notchBottomRadius: Double {
-        didSet { defaults.set(notchBottomRadius, forKey: "notch.bottomRadius") }
+        didSet {
+            defaults.set(notchBottomRadius, forKey: "notch.bottomRadius")
+            notchPanel.previewSize()
+        }
     }
     var notchHaptics: Bool {
         didSet { defaults.set(notchHaptics, forKey: "notch.haptics") }
@@ -266,9 +291,8 @@ final class WorkspaceModel {
         hideDockIcon = UserDefaults.standard.bool(forKey: "workspace.hideDockIcon")
         notchShapeStyle = NotchShapeStyle(rawValue: UserDefaults.standard.string(forKey: "notch.shapeStyle") ?? "") ?? .auto
         notchUseLiquidGlass = UserDefaults.standard.object(forKey: "notch.liquidGlass") as? Bool ?? true
-        notchMinimalistic = UserDefaults.standard.bool(forKey: "notch.minimalistic")
-        notchWidth = min(800, max(460, UserDefaults.standard.object(forKey: "notch.width") as? Double ?? 640))
-        notchHeight = min(280, max(160, UserDefaults.standard.object(forKey: "notch.height") as? Double ?? 200))
+        notchDimensions = NotchDimensions(minimalistic: UserDefaults.standard.bool(forKey: "notch.minimalistic"),
+                                          defaults: .standard)
         notchTopRadius = min(36, max(4, UserDefaults.standard.object(forKey: "notch.topRadius") as? Double ?? 19))
         notchBottomRadius = min(40, max(8, UserDefaults.standard.object(forKey: "notch.bottomRadius") as? Double ?? 24))
         notchHaptics = UserDefaults.standard.object(forKey: "notch.haptics") as? Bool ?? true
@@ -326,9 +350,8 @@ final class WorkspaceModel {
         notchPanel.configure(
             opensOnHover: notchOpensOnHover,
             hoverDelay: notchHoverDelay,
-            expandedWidth: notchWidth,
-            expandedHeight: notchHeight,
-            minimalistic: notchMinimalistic
+            expandedWidth: notchDimensions.width,
+            expandedHeight: notchDimensions.height
         )
     }
 

@@ -12,7 +12,7 @@ struct NotchOverlayView: View {
 
     var body: some View {
         let geometry = presentation.geometry
-        let expanded = presentation.isExpanded
+        let expanded = presentation.showsControls
         let size = expanded ? geometry.expandedSize : geometry.compactSize
         let isPill = workspace.notchShapeStyle.isPill(hasCutout: geometry.hasCutout)
         let shape: AnyShape = isPill
@@ -60,7 +60,8 @@ struct NotchOverlayView: View {
         .contentShape(shape)
         .shadow(color: .black.opacity(expanded ? 0.55 : (isPill ? 0.35 : 0)), radius: 9, y: 5)
         .padding(.top, isPill ? 6 : 0)
-        .animation(reduceMotion ? nil : .spring(response: expanded ? 0.42 : 0.45, dampingFraction: 1), value: expanded)
+        .animation(reduceMotion || presentation.isPreviewingSize ? nil :
+                   .spring(response: expanded ? 0.42 : 0.45, dampingFraction: 1), value: expanded)
         .frame(width: geometry.windowFrame.width, height: geometry.windowFrame.height, alignment: .top)
         .ignoresSafeArea()
         .environment(\.colorScheme, .dark)
@@ -78,7 +79,7 @@ struct NotchOverlayView: View {
             }
             return true
         }
-        .onChange(of: expanded) { _, isExpanded in
+        .onChange(of: presentation.isExpanded) { _, isExpanded in
             if isExpanded { workspace.gestures.updatePermissions() }
             if workspace.notchHaptics { Haptics.shared.tick(.light) }
         }
@@ -557,29 +558,19 @@ struct NotchSettingsView: View {
                     .toggleStyle(OrbitSwitch())
 
                     HStack(spacing: 20) {
-                        Slider(value: $workspace.notchWidth, in: 460...800, step: 10) {
-                            Text("Width \(Int(workspace.notchWidth)) pt")
-                                .monospacedDigit()
-                                .frame(width: 92, alignment: .leading)
-                        }
-                        Slider(value: $workspace.notchHeight, in: 160...280, step: 10) {
-                            Text("Height \(Int(workspace.notchHeight)) pt")
-                                .monospacedDigit()
-                                .frame(width: 92, alignment: .leading)
-                        }
+                        sizeSlider("Width", value: $workspace.notchDimensions.width, in: workspace.notchDimensions.widthRange)
+                        sizeSlider("Height", value: $workspace.notchDimensions.height, in: workspace.notchDimensions.heightRange)
                     }
 
                     HStack(spacing: 20) {
-                        Slider(value: $workspace.notchTopRadius, in: 4...36, step: 1) {
-                            Text("Top radius \(Int(workspace.notchTopRadius))")
-                                .monospacedDigit()
-                                .frame(width: 92, alignment: .leading)
-                        }
-                        Slider(value: $workspace.notchBottomRadius, in: 8...40, step: 1) {
-                            Text("Bottom radius \(Int(workspace.notchBottomRadius))")
-                                .monospacedDigit()
-                                .frame(width: 92, alignment: .leading)
-                        }
+                        sizeSlider("Top radius", value: $workspace.notchTopRadius, in: 4...36)
+                        sizeSlider("Bottom radius", value: $workspace.notchBottomRadius, in: 8...40)
+                    }
+
+                    if !workspace.notchEnabled {
+                        Text("Turn on Show notch to preview changes as you drag.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
@@ -703,6 +694,21 @@ struct NotchSettingsView: View {
             }
         }
         .onAppear { workspace.gestures.updatePermissions() }
+        .onDisappear { workspace.notchPanel.endSizePreview() }
+    }
+
+    private func sizeSlider(_ title: String, value: Binding<Double>, in range: ClosedRange<Double>) -> some View {
+        let points = Binding(get: { value.wrappedValue }, set: { newValue in
+            let rounded = newValue.rounded()
+            if rounded != value.wrappedValue { value.wrappedValue = rounded }
+        })
+        return Slider(value: points, in: range) {
+            Text("\(title) \(Int(points.wrappedValue)) pt")
+                .monospacedDigit()
+                .frame(width: 130, alignment: .leading)
+        } onEditingChanged: { editing in
+            workspace.notchPanel.setSizeEditing(editing)
+        }
     }
 
     private func stat(_ name: String, _ value: String, _ icon: String, _ color: Color) -> some View {
