@@ -81,13 +81,19 @@ Use **Notch Tabs** to hide tools you seldom use. Clipboard capture starts off an
 2. Under **Trackpad → Gesture settings → Hold to activate**, choose **Option** (default), **Fn**, **Control**, **Shift**, **Command** or **No key**. The shortcuts on Home and in the Trackpad header use the same saved choice.
 3. Hold the selected key and slide one finger vertically along the left edge for brightness or the right edge for volume. You can also rest your finger on an edge first, then hold the key and slide. Releasing the key ends the slide. With **No key**, slide without a key. **Swap Sides** reverses the assignments.
 
-The animated guide follows your activation key, edge width, side assignments and direction. Use **Pause demo** to inspect a position. With Reduce Motion enabled, the arrows remain visible without animation. The demo does not change system levels.
+In **Trackpad → Edge controls**, choose **Full height** to start a slide anywhere along either side. **Bottom half** and **Bottom quarter only** limit where a slide can start. You can keep sliding beyond the colored area after the gesture begins.
 
-When **Bottom quarter only** is enabled, start in the lower quarter of a side. In a corner shared with the media strip, move vertically to adjust a level or horizontally to change tracks. Lift all fingers after a multi-finger gesture before starting an edge slide.
+- **Height** sets how far up the trackpad the area reaches, measured from the bottom (10–100%). **Width** sets how far it reaches inward from the edge (10–35% of the pad width).
+- **Link sides** adjusts both areas together. Turn it off to size the left and right areas independently. Turning it back on copies the left area to the right. The three height presets always adjust both sides and keep the current widths.
+- Orbit remembers the areas on each physical side. **Swap Sides** swaps brightness and volume while keeping the areas in place. Existing edge width and bottom-quarter preferences carry over.
 
-Adjust the edge width and sensitivity, limit activation to the bottom quarter, reverse vertical motion, freeze the pointer during slides or enable quarter steps. For fine control, hold **Shift + Option** while satisfying your chosen activation key. The on-screen level indicator and haptic strength are configurable.
+The animated guide follows your activation key, gesture areas, side assignments and direction. Use **Pause demo** to inspect a position. With Reduce Motion enabled, the arrows remain visible without animation. The demo does not change system levels.
 
-Optional gestures include a top-right double tap to mute and a bottom media strip. Reverse the strip direction or enable a bottom-edge double tap for play/pause. Media keys require Accessibility access. Hardware support varies by trackpad and display.
+In a corner shared with the media strip, move vertically to adjust a level or horizontally to change tracks. Lift all fingers after a multi-finger gesture before starting an edge slide.
+
+You can adjust sensitivity, reverse vertical motion, freeze the pointer during slides or enable quarter steps. For fine control, hold **Shift + Option** while satisfying your chosen activation key. The on-screen level indicator and haptic strength are configurable.
+
+Optional gestures include a top-right double tap to mute and a bottom media strip. Enable **Bottom edge media controls** to adjust **Strip height** independently of the side areas, reverse the strip direction or enable a bottom-edge double tap for play/pause. Media keys require Accessibility access. Hardware support varies by trackpad and display.
 
 ## Cleanup
 
@@ -179,7 +185,7 @@ Treat the script, quick note and download history as private. URLs can include t
 | --- | --- |
 | Orbit is running but its window is missing | Select **Open Orbit** in the menu bar. Check **Hide Dock icon** in Settings. |
 | Follow Voice will not start | Check both voice permissions and try a supported on-device language. Fixed Speed works without speech recognition. |
-| Edge slides do nothing | Check **Edge gestures** and touch the pad. If **Waiting for touch** persists, choose **Reconnect** or **Try Again**. If **Touch detected** appears, check the activation key, bottom-quarter setting and edge width. |
+| Edge slides do nothing | Check **Edge gestures** and touch the pad. If **Waiting for touch** persists, choose **Reconnect** or **Try Again**. If **Touch detected** appears, check the activation key and try **Full height** or a wider starting area. |
 | Levels jump or one gesture runs twice | Keep only one copy of Orbit running. A copy launched from Xcode can receive the same touches as an installed copy. |
 | Media buttons do nothing | Use **Allow Accessibility** in Orbit and check the app’s entry in macOS Accessibility settings. |
 | A site changes or the video extractor fails | Run `brew upgrade yt-dlp`, retry the public video URL and check the row’s error. Try Video page for embedded players. |
