@@ -13,4 +13,5 @@ for object in "$objects"/*.o; do
 done
 swiftc -parse-as-library -target "$(uname -m)-apple-macosx26.0" -I DerivedData/Build/Products/Debug \
     -I Vendor/TinyASR Tests/Notch/NotchResizeTests.swift "${files[@]}" Vendor/TinyASR/libtinyasr.a -o .build/notch-tests
-.build/notch-tests
+mkdir -p .build/notch-test-home
+HOME="$PWD/.build/notch-test-home" CFFIXED_USER_HOME="$PWD/.build/notch-test-home" .build/notch-tests

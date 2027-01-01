@@ -21,10 +21,71 @@ struct NotchResizeTests {
         precondition(restored.width == 485 && restored.height == 157)
     }
 
+    static func checkNotes() async throws {
+        let workspace = WorkspaceModel()
+        let controller = workspace.notchPanel
+        var state: NotchPresentation!
+        controller.root = { presentation in
+            state = presentation
+            return AnyView(NotchOverlayView(workspace: workspace, presentation: presentation, open: controller.open))
+        }
+        workspace.notchHaptics = false
+        workspace.notchEnableNotes = true
+        workspace.notchTab = .notes
+        workspace.activity.quickNote = ""
+        controller.configure(opensOnHover: false, hoverDelay: 0, expandedWidth: 440, expandedHeight: 130)
+        controller.isEnabled = true
+        defer {
+            controller.isEnabled = false
+            controller.root = nil
+        }
+        let panel = NSApp.windows.first { $0 is NotchPanel && $0.isVisible } as! NotchPanel
+        func key(_ text: String, _ code: UInt16, modifiers: NSEvent.ModifierFlags = []) {
+            let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers,
+                                         timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+                                         context: nil, characters: text, charactersIgnoringModifiers: text,
+                                         isARepeat: false, keyCode: code)!
+            if modifiers.isEmpty { panel.sendEvent(event) }
+            else { precondition(panel.performKeyEquivalent(with: event)) }
+        }
+
+        // A passive preview and a reopened Notes tab must not take the keyboard.
+        controller.previewSize()
+        controller.beginNoteEditing()
+        precondition(!panel.canBecomeKey && !state.isEditingNote)
+        controller.endSizePreview()
+        controller.open()
+        precondition(!panel.canBecomeKey)
+        controller.beginNoteEditing()
+        try await Task.sleep(for: .milliseconds(450))
+        precondition(panel.isKeyWindow && panel.firstResponder is NSTextView && state.isExpanded)
+        key("a", 0)
+        key("\r", 36)
+        key("b", 11)
+        try await Task.sleep(for: .milliseconds(150))
+        precondition(workspace.activity.quickNote == "a\nb")
+        key("a", 0, modifiers: .command)
+        precondition((panel.firstResponder as? NSTextView)?.selectedRange() == NSRange(location: 0, length: 3))
+        key("\u{1b}", 53)
+        try await Task.sleep(for: .milliseconds(250))
+        precondition(!panel.canBecomeKey && !panel.isKeyWindow && !state.isEditingNote)
+        precondition(NotchActivity().quickNote == "a\nb")
+
+        controller.open()
+        controller.beginNoteEditing()
+        try await Task.sleep(for: .milliseconds(250))
+        precondition((panel.firstResponder as? NSTextView)?.string == "a\nb")
+        workspace.notchTab = .timer
+        try await Task.sleep(for: .milliseconds(250))
+        precondition(!panel.isKeyWindow && !panel.canBecomeKey && !state.isEditingNote)
+        print("Notch note focus, typing, selection, Escape, persistence and tab switching passed")
+    }
+
     static func main() async throws {
         checkPreferences()
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
+        try await checkNotes()
         let controller = NotchPanelController()
         var presentations: [NotchPresentation] = []
         controller.root = { presentation in
