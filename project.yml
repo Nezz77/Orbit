@@ -27,6 +27,8 @@ targets:
         buildPhase: resources
       - path: Resources/Licenses
         type: folder
+      - path: Resources/TinyASR
+        type: folder
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nezz77.orbit

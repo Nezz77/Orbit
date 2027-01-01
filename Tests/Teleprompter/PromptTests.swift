@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 @testable import Orbit
 
 @MainActor
@@ -53,6 +54,18 @@ private final class TestSpeech: PromptSpeechInput {
     }
 
     @MainActor static func main() async throws {
+        var transcript = AppleSpeechTranscript()
+        let first = CMTimeRange(start: .zero, duration: CMTime(value: 1, timescale: 1))
+        let second = CMTimeRange(start: first.end, duration: first.duration)
+        precondition(transcript.update(range: first, text: "The 1", final: false).text == "The 1")
+        precondition(transcript.update(range: first, text: "The first", final: false).text == "The first")
+        precondition(transcript.update(range: second, text: "light", final: false).text == "The first light")
+        let earlier = transcript.update(range: first, text: "The first", final: true)
+        precondition(!earlier.reset && earlier.text == "The first light")
+        let last = transcript.update(range: second, text: "light.", final: true)
+        precondition(last.reset && last.text == "The first light.")
+        precondition(transcript.update(range: second, text: "New sentence", final: false).text == "New sentence")
+        print("Apple Speech partial revisions and sentence boundary checks passed")
         checkGeometry()
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)

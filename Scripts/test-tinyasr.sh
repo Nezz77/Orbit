@@ -4,10 +4,10 @@ cd "$(dirname "$0")/.."
 mkdir -p .build
 swiftc -parse-as-library -target "$(uname -m)-apple-macosx26.0" -module-cache-path .build/modules \
     -I Vendor/TinyASR Sources/Workspace/OrbitStorage.swift Sources/Vendor/Textream/SpeechTextAlignment.swift \
-    Sources/Teleprompter/{TinyASRModels,TinyASRSpeech,VoiceScriptMatcher}.swift \
+    Sources/Teleprompter/{TinyASRModels,TinyASRSpeech,SpeechAudioConverter,VoiceScriptMatcher}.swift \
     Tests/Teleprompter/TinyASRTests.swift Vendor/TinyASR/libtinyasr.a -o .build/tinyasr-tests
 if [[ ${1:-} == --speech ]]; then
-    # Keep the generated voices and test model cache separate from Orbit's app data.
+    # Only synthesized audio and the bundled models are used, with an empty cache.
     script="The first light reaches the mountain. Below the ridge a river winds through the valley."
     say -v Samantha -o .build/tiny-us.aiff "$script"
     say -v Rishi -o .build/tiny-in.aiff "$script"

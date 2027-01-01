@@ -20,10 +20,18 @@ fi
 cd "$source_dir"
 test "$(git rev-parse HEAD)" = "$revision"
 git diff --exit-code HEAD -- src include Cargo.toml
+# Orbit refreshes live words every four 40 ms frames. Keep the original
+# device-dependent backoff, beam search and end-of-sentence processing.
+build_dir="$source_dir/orbit-live"
+mkdir -p "$build_dir"
+cp -R src include Cargo.toml LICENSE "$build_dir/"
+cd "$build_dir"
+grep -q '^const REFRESH: i64 = 5120;$' src/session.rs
+sed -i '' -e 's/const REFRESH: i64 = 5120;/const REFRESH: i64 = 2560; \/\/ Orbit: 160 ms live refresh/' src/session.rs
 export CARGO_PROFILE_RELEASE_LTO=fat
 export CARGO_PROFILE_RELEASE_STRIP=debuginfo
 export MACOSX_DEPLOYMENT_TARGET=26.0
-export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$source_dir=/tinyasr"
+export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$build_dir=/tinyasr"
 for arch in aarch64 x86_64; do
     cargo build --offline --release --lib --features c-api --target "$arch-apple-darwin"
 done

@@ -53,16 +53,17 @@ struct TinyASRTranscript {
 final class TinyASRDecoder {
     private let models: OpaquePointer
     private let session: OpaquePointer
-    private var converter: AVAudioConverter?
+    private var converter = SpeechAudioConverter()
+    private let format = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)!
     private var transcript = TinyASRTranscript()
 
     static func open(pack: TinyASRPack, vocabulary: [String],
                      directory: URL = TinyASRPack.directory,
                      progress: @escaping @Sendable (Int) -> Void = { _ in }) async throws -> TinyASRDecoder {
-        let detector = TinyASRPack.detector
-        let total = pack.model.bytes + detector.bytes
-        let vad = try await detector.load(in: directory) { progress($0 * 100 / total) }
-        let asr = try await pack.model.load(in: directory) { progress(($0 + detector.bytes) * 100 / total) }
+        let vad = try await TinyASRPack.detector.load(in: directory, resources: pack.resources)
+        let asr = try await pack.model.load(in: directory, resources: pack.resources) {
+            progress($0 * 100 / pack.model.bytes)
+        }
         try Task.checkCancellation()
         return try TinyASRDecoder(asr: asr, vad: vad, language: pack.language, vocabulary: vocabulary)
     }
@@ -95,23 +96,8 @@ final class TinyASRDecoder {
     }
 
     func push(_ buffer: AVAudioPCMBuffer) throws -> TinyASRTranscript.Update? {
-        if buffer.format != converter?.inputFormat {
-            guard let mono = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1) else { throw TinyASRError.audio }
-            converter = AVAudioConverter(from: buffer.format, to: mono)
-        }
-        guard let converter else { throw TinyASRError.audio }
-        let frames = ceil(Double(buffer.frameLength) * 16_000 / buffer.format.sampleRate)
-        guard let mono = AVAudioPCMBuffer(pcmFormat: converter.outputFormat, frameCapacity: AVAudioFrameCount(frames) + 128)
-        else { throw TinyASRError.audio }
-        var supplied = false
-        let status = converter.convert(to: mono, error: nil) { _, state in
-            guard !supplied else { state.pointee = .noDataNow; return nil }
-            supplied = true
-            state.pointee = .haveData
-            return buffer
-        }
-        guard status != .error, let samples = mono.floatChannelData?[0] else { throw TinyASRError.audio }
-        guard mono.frameLength > 0 else { return nil }
+        guard let mono = try converter.convert(buffer, to: format) else { return nil }
+        guard let samples = mono.floatChannelData?[0] else { throw TinyASRError.audio }
         guard let events = tinyasr_session_push(session, samples, Int(mono.frameLength)) else {
             throw TinyASRError.recognition
         }

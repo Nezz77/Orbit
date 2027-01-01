@@ -53,6 +53,7 @@
 		7E3BC154E3BF1BC2595A0EE0 /* NotchActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F1F74343045B033712E62BF /* NotchActivity.swift */; };
 		81C52D171BA31E2ED913FA02 /* DownloadsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93151184CF4065A84F005CBA /* DownloadsView.swift */; };
 		89D7CC436DD513A7729C3463 /* MovieView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C159590DACC620AB72A5EE4F /* MovieView.swift */; };
+		8EF1B29A62958FA2BF90D548 /* AppleSpeechStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A77DA9414825E3557072148 /* AppleSpeechStream.swift */; };
 		8F921623E8B96BDC347D9CAD /* DriftSaver.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA6D22DF5F1058BC94E3E01B /* DriftSaver.swift */; };
 		9B2B308DCD786B0322C0572D /* Preview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A8C51D8515AAE6A2F03C17D /* Preview.swift */; };
 		9D79455C08396F40F9B82525 /* SegmentTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB8C8A9B49ADA884EB41A5BA /* SegmentTable.swift */; };
@@ -75,6 +76,8 @@
 		D67C976944C8089E887AC966 /* CursorFreezer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D28F6E8285CCB7A1EEF04BF /* CursorFreezer.swift */; };
 		D99C5BFE3E6EE953AADB1F88 /* AudioController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D30E520BCF0F4135A34B2EAD /* AudioController.swift */; };
 		DEB72DFF19BF8FE43BA4878A /* TinyASRSpeech.swift in Sources */ = {isa = PBXBuildFile; fileRef = B515F20E0DF8D5C0814E0B14 /* TinyASRSpeech.swift */; };
+		EA486345D8C4666DD27F959D /* SpeechAudioConverter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D11BFC9DC8F4BAA1EB9044A8 /* SpeechAudioConverter.swift */; };
+		FAB1B3F50E4BC79AD8A893F9 /* TinyASR in Resources */ = {isa = PBXBuildFile; fileRef = E423B3B687428B82296585E2 /* TinyASR */; };
 		FE1EC1F90861F53359E221FF /* VoiceActivityDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06D0D642A3884B14B2E49826 /* VoiceActivityDetector.swift */; };
 /* End PBXBuildFile section */
 
@@ -133,6 +136,7 @@
 		93151184CF4065A84F005CBA /* DownloadsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadsView.swift; sourceTree = "<group>"; };
 		93E43D9E19F5EF7D480B0771 /* Orbit.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Orbit.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		9747B9048EE5C7E5E22E5106 /* TinyASRModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TinyASRModels.swift; sourceTree = "<group>"; };
+		9A77DA9414825E3557072148 /* AppleSpeechStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSpeechStream.swift; sourceTree = "<group>"; };
 		9CC26ACABA848A6F74095EAD /* Wallpapers */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Wallpapers; path = Resources/Wallpapers; sourceTree = SOURCE_ROOT; };
 		9F1F74343045B033712E62BF /* NotchActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchActivity.swift; sourceTree = "<group>"; };
 		A5B4B23C0EAADC09B98F34AF /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -147,6 +151,7 @@
 		CA6D22DF5F1058BC94E3E01B /* DriftSaver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriftSaver.swift; sourceTree = "<group>"; };
 		CE590F84E6F7D377843CB706 /* PrismTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrismTransfer.swift; sourceTree = "<group>"; };
 		CE7E3C1C7B51124C04F91DF1 /* MediaKeyController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaKeyController.swift; sourceTree = "<group>"; };
+		D11BFC9DC8F4BAA1EB9044A8 /* SpeechAudioConverter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechAudioConverter.swift; sourceTree = "<group>"; };
 		D30E520BCF0F4135A34B2EAD /* AudioController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioController.swift; sourceTree = "<group>"; };
 		D41830E76621BA1647A8C8FD /* DownloadManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadManager.swift; sourceTree = "<group>"; };
 		D59BFCC61C900FB73B2D064B /* SlideEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlideEngine.swift; sourceTree = "<group>"; };
@@ -154,6 +159,7 @@
 		DB8C8A9B49ADA884EB41A5BA /* SegmentTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SegmentTable.swift; sourceTree = "<group>"; };
 		DF106E0C9532EF6B71B623BA /* Licenses */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Licenses; path = Resources/Licenses; sourceTree = SOURCE_ROOT; };
 		E2688D5983364BF1AC834B05 /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
+		E423B3B687428B82296585E2 /* TinyASR */ = {isa = PBXFileReference; lastKnownFileType = folder; name = TinyASR; path = Resources/TinyASR; sourceTree = SOURCE_ROOT; };
 		E7D1FAFA11A91288D26AE2E9 /* NotchPanelController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchPanelController.swift; sourceTree = "<group>"; };
 		ECA0997122F4CFD4290C0971 /* CleanupModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CleanupModel.swift; sourceTree = "<group>"; };
 		F4B773CF88AE0B97BB6AC2BB /* LevelController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LevelController.swift; sourceTree = "<group>"; };
@@ -293,6 +299,7 @@
 			isa = PBXGroup;
 			children = (
 				DF106E0C9532EF6B71B623BA /* Licenses */,
+				E423B3B687428B82296585E2 /* TinyASR */,
 				9CC26ACABA848A6F74095EAD /* Wallpapers */,
 				814D9411DD4586AA61C12208 /* Config */,
 				B6871FA730657E0F618EBA65 /* Resources */,
@@ -320,10 +327,12 @@
 		DB072D00500BE696ACB6C1E7 /* Teleprompter */ = {
 			isa = PBXGroup;
 			children = (
+				9A77DA9414825E3557072148 /* AppleSpeechStream.swift */,
 				71BD9C4890DA63A4D971E4B5 /* PrompterModel.swift */,
 				026C8DC46B778ED97533A9B0 /* PrompterView.swift */,
 				2CC68E7D519FC454B0DBE5D7 /* PromptOverlay.swift */,
 				6634FE9684DB3372158FFD2C /* PromptSpeech.swift */,
+				D11BFC9DC8F4BAA1EB9044A8 /* SpeechAudioConverter.swift */,
 				9747B9048EE5C7E5E22E5106 /* TinyASRModels.swift */,
 				B515F20E0DF8D5C0814E0B14 /* TinyASRSpeech.swift */,
 				4705C8EC1725EBD7075C30D3 /* VoiceScriptMatcher.swift */,
@@ -456,6 +465,7 @@
 				4F9C0A7C1483EE8F99767EEF /* Assets.xcassets in Resources */,
 				5FA121B4AD1FBC56111C76CE /* Licenses in Resources */,
 				40FD94FD17841D646BF73FD4 /* Orbit.icon in Resources */,
+				FAB1B3F50E4BC79AD8A893F9 /* TinyASR in Resources */,
 				4BAE6C3BA827DE9307230E70 /* Wallpapers in Resources */,
 				2D78D2F5B9334EBDD07D941D /* OrbitDrift.saver in Resources */,
 			);
@@ -469,6 +479,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AFBF088B08023D5D267C950F /* AccessibilityPermission.swift in Sources */,
+				8EF1B29A62958FA2BF90D548 /* AppleSpeechStream.swift in Sources */,
 				D99C5BFE3E6EE953AADB1F88 /* AudioController.swift in Sources */,
 				4BA2E3585799C16A65CB9935 /* BrightnessController.swift in Sources */,
 				5D0A0534FABA17308B08ECDB /* CleanupEngine.swift in Sources */,
@@ -517,6 +528,7 @@
 				9D79455C08396F40F9B82525 /* SegmentTable.swift in Sources */,
 				3D7DF10299361939C409B529 /* SegmentWriter.swift in Sources */,
 				33FFDB38DE781272DED416B0 /* SlideEngine.swift in Sources */,
+				EA486345D8C4666DD27F959D /* SpeechAudioConverter.swift in Sources */,
 				5A63FB60A82F3B00F50D1BFA /* SpeechTextAlignment.swift in Sources */,
 				133166D7ECBB471888EB33E4 /* Styles.swift in Sources */,
 				77B0490C9928953172F47886 /* TinyASRModels.swift in Sources */,

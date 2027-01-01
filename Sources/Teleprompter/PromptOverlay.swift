@@ -333,7 +333,7 @@ struct PromptOverlayView: View {
                         manualLine = nil
                         return
                     }
-                    let duration = model.followsVoice ? 0.2 : 0.32
+                    let duration = model.followsVoice ? 0.12 : 0.32
                     withAnimation(reduceMotion || model.mode == .manual ? nil : .easeOut(duration: duration)) {
                         scroll.scrollTo(next, anchor: model.readingPosition.anchor)
                     }

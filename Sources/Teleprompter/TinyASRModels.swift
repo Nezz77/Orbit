@@ -3,13 +3,14 @@ import Foundation
 import zlib
 
 enum TinyASRError: LocalizedError {
-    case language, download, integrity, load, audio, recognition
+    case language, download, integrity, bundledModel, load, audio, recognition
 
     var errorDescription: String? {
         switch self {
         case .language: "Choose a supported TinyASR language or switch to Apple Speech."
         case .download: "TinyASR couldn't download its model. Check your connection and try again, or use Apple Speech."
         case .integrity: "TinyASR couldn't verify the downloaded model. Try again or use Apple Speech."
+        case .bundledModel: "Orbit’s built-in speech files are missing or damaged. Reinstall Orbit or use Apple Speech."
         case .load: "TinyASR couldn't open this language model. Choose another language or use Apple Speech."
         case .audio: "TinyASR couldn't process microphone audio. Check your input device and try again."
         case .recognition: "TinyASR couldn't continue listening. Try again or use Apple Speech."
@@ -34,24 +35,26 @@ struct TinyASRPack: Sendable {
 
     let language: String
     let model: Asset
+    let resources: URL?
 
-    init?(locale: Locale) {
+    init?(locale: Locale, resources: URL? = Bundle.main.resourceURL?.appending(path: "TinyASR")) {
         guard let code = locale.language.languageCode?.identifier,
               let model = Self.models.first(where: { $0.languages.contains(code) }) else { return nil }
         self.language = code
         self.model = model
+        self.resources = resources
     }
 
     func downloadSize(in directory: URL = Self.directory) -> Int {
-        [model, Self.detector].reduce(0) { bytes, asset in
-            bytes + (asset.hasExpectedSize(directory.appending(path: asset.name)) ? 0 : asset.bytes)
-        }
+        if model.isBundled || model.hasExpectedSize(directory.appending(path: model.name)) { return 0 }
+        return model.bytes
     }
 
     struct Asset: Sendable {
         let name: String
         let bytes: Int
         let sha256: String
+        var isBundled: Bool { name == "en-es-it-pt.tzf.gz" || name == "silero_vad.onnx.gz" }
         var languages: [String] {
             String(name.prefix { $0 != "." }).components(separatedBy: "-")
         }
@@ -65,8 +68,14 @@ struct TinyASRPack: Sendable {
         }
 
         // Only fetch public weights. No microphone input or script text goes over the network.
-        func load(in directory: URL, progress: @escaping @Sendable (Int) -> Void = { _ in }) async throws -> Data {
+        func load(in directory: URL, resources: URL? = nil, progress: @escaping @Sendable (Int) -> Void = { _ in }) async throws -> Data {
             try Task.checkCancellation()
+            if isBundled {
+                guard let file = resources?.appending(path: name), hasExpectedSize(file),
+                      let data = try? Data(contentsOf: file, options: .mappedIfSafe), verified(data)
+                else { throw TinyASRError.bundledModel }
+                return try Self.inflateModel(data)
+            }
             let file = directory.appending(path: name)
             if hasExpectedSize(file), let cached = try? Data(contentsOf: file), verified(cached) {
                 return try Self.inflateModel(cached)

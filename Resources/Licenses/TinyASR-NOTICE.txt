@@ -3,6 +3,9 @@ https://github.com/dkaraush/tinyasr/tree/388ffb2eb7d3ba39d9c6b39272f2d6a47b1dc45
 and can download Telegram Messenger's model files from
 https://huggingface.co/TelegramMessenger/TinyASR/tree/a0af25f631486ab93cc7dcc692123e968d31830d/models
 
+Orbit changes the live refresh interval in src/session.rs from 320 ms to
+160 ms. The build script applies this change. The model weights are unmodified.
+
 TinyASR and its speech recognition models are distributed under the Apache
 License 2.0 (TinyASR.txt). The voice activity detector is Silero VAD,
 copyright (c) 2020-present Silero Team, under the MIT license (Silero-VAD.txt).

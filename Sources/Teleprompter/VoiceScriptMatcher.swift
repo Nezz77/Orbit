@@ -14,6 +14,7 @@ struct VoiceScriptMatcher {
 
     private let script: [Token]
     private let end: Int
+    let english: Bool
     private(set) var vocabulary: [String] = []
     private var previous: [String] = []
     // One checkpoint per spoken word plus the initial position. Rewind only the
@@ -22,14 +23,15 @@ struct VoiceScriptMatcher {
     private var floor = 0
     private var longestTranscript = 0
 
-    init(words: [String]) {
+    init(words: [String], english: Bool = false) {
+        self.english = english
         let annotations = SpeechTextAlignment.annotationFlags(for: words)
         end = words.count
         var hints: [String] = []
         var seen = Set<String>()
         script = words.enumerated().compactMap { index, raw in
             guard !annotations[index] else { return nil }
-            let word = Self.normalized(raw)
+            let word = Self.normalized(raw, english: english)
             guard !word.isEmpty else { return nil }
             // Give the on-device recognizer a small vocabulary of names and specialist terms.
             if hints.count < 100, (3...40).contains(word.count),
@@ -72,7 +74,7 @@ struct VoiceScriptMatcher {
 
     mutating func consume(_ transcript: String) {
         let words = transcript.split(whereSeparator: \.isWhitespace)
-            .map { Self.normalized(String($0)) }.filter { !$0.isEmpty }
+            .map { Self.normalized(String($0), english: english) }.filter { !$0.isEmpty }
         let shared = zip(words, previous).prefix { $0 == $1 }.count
         if shared == previous.count && shared == words.count { return }
         checkpoints.removeLast(previous.count - shared)
@@ -106,8 +108,29 @@ struct VoiceScriptMatcher {
             return start + 2
         }
 
-        // A single stray word must never jump the cue. Two words can recover
-        // a small omission. Require a stronger phrase to skip an entire line.
+        // Accept small recognition errors at the current cue only, after a matched word.
+        // Never infer the last word from an unfinished partial or skip on a repetition.
+        let anchored = start > 0 && i > 0 && words[i - 1] == script[start - 1].word
+        let expected = script[start].word
+        if english, anchored, start + 1 < script.count, word != script[start - 1].word,
+           word != script[start + 1].word, word.count >= 4, expected.count >= 5,
+           word.first == expected.first,
+           Self.oneEditApart(word, expected) || expected == word + "es" || expected == word + "ed" {
+            return start + 1
+        }
+
+        // A recognizer often drops an article ("below the ridge river"). A
+        // distinctive next word can restore the cue without waiting for a second one.
+        if english, start + 1 < script.count, word == script[start + 1].word, word.count >= 4,
+           start == 0 || word != script[start - 1].word {
+            let dropped = Self.articles.contains(expected) && (anchored || (start == 0 && i == 0))
+            let substituted = cursor.unmatched == 1 && i >= 2 && start > 0 &&
+                words[i - 2] == script[start - 1].word && words[i - 1] != word &&
+                words[i - 1] != script[start - 1].word
+            if dropped || substituted { return start + 2 }
+        }
+
+        // Require a stronger phrase to skip an entire line.
         let available = min(6, cursor.unmatched + 1, i + 1)
         guard available >= 2 else { return nil }
         for length in stride(from: available, through: 2, by: -1) {
@@ -129,8 +152,28 @@ struct VoiceScriptMatcher {
         return nil
     }
 
-    private static func normalized(_ word: String) -> String {
-        word.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: .current)
+    private static let articles: Set<String> = ["a", "an", "the"]
+    private static let numbers = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+                                  "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen",
+                                  "eighteen", "nineteen", "twenty"]
+    private static let ordinals = ["1st": "first", "2nd": "second", "3rd": "third", "4th": "fourth",
+                                   "5th": "fifth", "6th": "sixth", "7th": "seventh", "8th": "eighth",
+                                   "9th": "ninth", "10th": "tenth"]
+
+    private static func oneEditApart(_ a: String, _ b: String) -> Bool {
+        guard abs(a.count - b.count) <= 1, max(a.count, b.count) <= 40 else { return false }
+        let prefix = zip(a, b).prefix { $0 == $1 }.count
+        let suffix = zip(a.reversed(), b.reversed()).prefix { $0 == $1 }.count
+        return prefix + suffix >= max(a.count, b.count) - 1
+    }
+
+    private static func normalized(_ word: String, english: Bool) -> String {
+        let token = word.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: .current)
             .unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(String.init).joined()
+        guard english, token.first?.isNumber == true else { return token }
+        if let number = Int(token), numbers.indices.contains(number), String(number) == token {
+            return numbers[number]
+        }
+        return ordinals[token] ?? token
     }
 }

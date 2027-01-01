@@ -4,13 +4,23 @@ import CTinyASR
 @main struct TinyASRTests {
     static func main() async throws {
         precondition(tinyasr_version() == 10)
-        let en = TinyASRPack(locale: Locale(identifier: "en-GB"))!
+        let resources = URL(filePath: ProcessInfo.processInfo.environment["ORBIT_TEST_MODELS"] ?? "Resources/TinyASR", directoryHint: .isDirectory)
+        let en = TinyASRPack(locale: Locale(identifier: "en-GB"), resources: resources)!
         precondition(en.model.name == TinyASRPack(locale: Locale(identifier: "es-ES"))?.model.name)
         precondition(TinyASRPack(locale: Locale(identifier: "si-LK"))?.model.name == "gu-bn-pa-si-or-as.tzf.gz")
         precondition(TinyASRPack(locale: Locale(identifier: "ta-LK"))?.language == "ta")
         precondition(TinyASRPack(locale: Locale(identifier: "xx")) == nil)
         let empty = URL.temporaryDirectory.appending(path: UUID().uuidString)
-        precondition(en.downloadSize(in: empty) == 34_138_702)
+        precondition(en.downloadSize(in: empty) == 0)
+        precondition(TinyASRPack(locale: Locale(identifier: "fr-FR"))?.downloadSize(in: empty) == 32_274_593)
+        do {
+            _ = try await en.model.load(in: empty, resources: empty)
+            fatalError("Missing bundled files should never trigger an online download")
+        } catch TinyASRError.bundledModel {}
+        for asset in [en.model, TinyASRPack.detector] {
+            let data = try Data(contentsOf: resources.appending(path: asset.name))
+            precondition(asset.verified(data))
+        }
         let bytes = Data("abc".utf8)
         let test = TinyASRPack.Asset(name: "test", bytes: 3, sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
         precondition(test.verified(bytes) && !test.verified(Data("abd".utf8)))
@@ -59,16 +69,18 @@ import CTinyASR
     }
 
     @MainActor static func stream(pack: TinyASRPack, script: String, url: URL) async throws {
-        let directory = URL(filePath: ".build/tiny-test-models", directoryHint: .isDirectory)
+        let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
         let file = try AVAudioFile(forReading: url)
         let format = file.processingFormat
         precondition(file.length > 0)
         let words = script.split(separator: " ").map(String.init)
-        var matcher = VoiceScriptMatcher(words: words)
+        var matcher = VoiceScriptMatcher(words: words, english: true)
         let context = matcher.upcomingWords(in: words)
         let decoder = try await TinyASRDecoder.open(pack: pack, vocabulary: context, directory: directory)
         precondition(pack.downloadSize(in: directory) == 0)
+        precondition(!FileManager.default.fileExists(atPath: directory.path))
         var updates = [String]()
+        var advances = 0
         let input = TinyASRInput(decoder: decoder) { result in
             switch result {
             case .success(let update):
@@ -76,6 +88,7 @@ import CTinyASR
                 updates.append(update.text)
                 matcher.consume(update.text)
                 precondition(matcher.nextWord >= before)
+                if matcher.nextWord > before { advances += 1 }
             case .failure(let error):
                 fatalError(error.localizedDescription)
             }
@@ -101,10 +114,11 @@ import CTinyASR
             input.append(buffer)
             try await Task.sleep(for: .milliseconds(10))
         }
+        precondition(advances >= 4, "Follow Voice must advance repeatedly while audio is still arriving")
         try await silence(2)
         try await Task.sleep(for: .milliseconds(200))
         print(url.lastPathComponent, format.sampleRate, "Hz,", format.channelCount, "channels,", updates.count,
-              "updates, reached word", matcher.nextWord, "of", words.count, updates.last ?? "")
+              "updates,", advances, "cue changes, reached word", matcher.nextWord, "of", words.count, updates.last ?? "")
         precondition(updates.count >= 2 && matcher.nextWord == words.count)
     }
 }

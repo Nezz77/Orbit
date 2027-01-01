@@ -30,6 +30,7 @@ final class PromptSpeech: PromptSpeechInput {
     private var task: SFSpeechRecognitionTask?
     private let input = RecognitionInput()
     private var tinyInput: TinyASRInput?
+    private var appleInput: AppleSpeechStream?
     private var audioRun = UUID()
     private var recognitionRun = UUID()
 
@@ -51,17 +52,12 @@ final class PromptSpeech: PromptSpeechInput {
         try Task.checkCancellation()
         guard microphone else { throw PromptError.microphonePermission }
 
-        var speechRecognizer: SFSpeechRecognizer?
         if tracksWords && !useTinyASR {
             let permission = await withCheckedContinuation { continuation in
                 SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
             }
             try Task.checkCancellation()
             guard permission == .authorized else { throw PromptError.speechPermission }
-            guard let value = SFSpeechRecognizer(locale: locale), value.isAvailable, value.supportsOnDeviceRecognition else {
-                throw PromptError.speechUnavailable
-            }
-            speechRecognizer = value
         }
 
         stop()
@@ -84,7 +80,6 @@ final class PromptSpeech: PromptSpeechInput {
         let format = node.outputFormat(forBus: 0)
         guard format.channelCount > 0, format.sampleRate > 0 else { throw PromptError.noAudioInput }
 
-        recognizer = speechRecognizer
         if let decoder {
             tinyInput = TinyASRInput(decoder: decoder) { [weak self] result in
                 guard self?.audioRun == run else { return }
@@ -96,17 +91,40 @@ final class PromptSpeech: PromptSpeechInput {
                     failed(error)
                 }
             }
-        } else if let speechRecognizer {
-            beginRecognition(
-                using: speechRecognizer, vocabulary: vocabulary, receiveWords: receiveWords, recognitionReset: recognitionReset, failed: failed
-            )
+        } else if tracksWords {
+            let live = try await AppleSpeechStream.open(locale: locale, vocabulary: vocabulary) { [weak self] words, final in
+                guard self?.audioRun == run else { return }
+                receiveWords(words)
+                if final, self?.audioRun == run { recognitionReset() }
+            } failed: { [weak self] error in
+                guard self?.audioRun == run else { return }
+                failed(error)
+            }
+            guard !Task.isCancelled, audioRun == run else {
+                live?.stop()
+                throw CancellationError()
+            }
+            if let live {
+                appleInput = live
+            } else {
+                guard let value = SFSpeechRecognizer(locale: locale), value.isAvailable, value.supportsOnDeviceRecognition
+                else { throw PromptError.speechUnavailable }
+                recognizer = value
+                beginRecognition(
+                    using: value, vocabulary: vocabulary, receiveWords: receiveWords, recognitionReset: recognitionReset, failed: failed
+                )
+            }
         }
 
         let stream = input
         let tinyStream = tinyInput
-        node.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, _ in
+        let appleStream = appleInput
+        let frames: AVAudioFrameCount = tracksWords ? 512 : 1024
+        node.installTap(onBus: 0, bufferSize: frames, format: nil) { [weak self] buffer, _ in
             if let tinyStream {
                 tinyStream.append(buffer)
+            } else if let appleStream {
+                appleStream.append(buffer)
             } else if tracksWords {
                 stream.append(buffer)
             } else if let channel = buffer.floatChannelData?[0], buffer.frameLength > 0 {
@@ -145,6 +163,8 @@ final class PromptSpeech: PromptSpeechInput {
         audioEngine = nil
         tinyInput?.stop()
         tinyInput = nil
+        appleInput?.stop()
+        appleInput = nil
         input.replace(with: nil)
         task?.cancel()
         task = nil

@@ -318,7 +318,7 @@ final class PrompterModel {
         guard !scriptWords.isEmpty else { return }
         overlay.targetScreen = NSApp.keyWindow?.screen ?? NSScreen.main
         totalWords = scriptWords.count
-        matcher = VoiceScriptMatcher(words: scriptWords)
+        matcher = VoiceScriptMatcher(words: scriptWords, english: speechLocale.language.languageCode == .english)
         lines = []
         currentWord = 0
         position = 0
@@ -450,6 +450,8 @@ final class PrompterModel {
         isPreparing = true
         voice.reset()
         if followsVoice {
+            let english = speechLocale.language.languageCode == .english
+            if matcher.english != english { matcher = VoiceScriptMatcher(words: scriptWords, english: english) }
             matcher.reset(at: currentWord)
             if matcher.nextWord < totalWords {
                 currentWord = matcher.nextWord
