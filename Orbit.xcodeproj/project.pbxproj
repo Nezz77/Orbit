@@ -41,6 +41,7 @@
 		5D0A0534FABA17308B08ECDB /* CleanupEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CDD6748FAAF3FF62E280533 /* CleanupEngine.swift */; };
 		5FA121B4AD1FBC56111C76CE /* Licenses in Resources */ = {isa = PBXBuildFile; fileRef = DF106E0C9532EF6B71B623BA /* Licenses */; };
 		642930F2C03928F796D9F4DC /* WindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89E0D173D5C8AEFD44140F34 /* WindowView.swift */; };
+		6B297631703B7D19F2FEFE85 /* WorkspaceWindowControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0C3828F0EFF47FF0F0EF5BC /* WorkspaceWindowControls.swift */; };
 		6D87DC352ED70C2950D68773 /* HTTPRange.swift in Sources */ = {isa = PBXBuildFile; fileRef = 900110831CF24574ECA22EF7 /* HTTPRange.swift */; };
 		6E3FFF0B9A17C57502127403 /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2688D5983364BF1AC834B05 /* Haptics.swift */; };
 		74784FDF39B7F151E1626C4B /* PromptOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CC68E7D519FC454B0DBE5D7 /* PromptOverlay.swift */; };
@@ -151,6 +152,7 @@
 		CA6D22DF5F1058BC94E3E01B /* DriftSaver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriftSaver.swift; sourceTree = "<group>"; };
 		CE590F84E6F7D377843CB706 /* PrismTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrismTransfer.swift; sourceTree = "<group>"; };
 		CE7E3C1C7B51124C04F91DF1 /* MediaKeyController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaKeyController.swift; sourceTree = "<group>"; };
+		D0C3828F0EFF47FF0F0EF5BC /* WorkspaceWindowControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceWindowControls.swift; sourceTree = "<group>"; };
 		D11BFC9DC8F4BAA1EB9044A8 /* SpeechAudioConverter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechAudioConverter.swift; sourceTree = "<group>"; };
 		D30E520BCF0F4135A34B2EAD /* AudioController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioController.swift; sourceTree = "<group>"; };
 		D41830E76621BA1647A8C8FD /* DownloadManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadManager.swift; sourceTree = "<group>"; };
@@ -264,6 +266,7 @@
 				01B835D5C31B59EF797EFAF4 /* OverviewView.swift */,
 				AA57AE3AE7D94FB68FC5965F /* WorkspaceModel.swift */,
 				C3B227D31C6A666A69D99297 /* WorkspaceShell.swift */,
+				D0C3828F0EFF47FF0F0EF5BC /* WorkspaceWindowControls.swift */,
 			);
 			path = Workspace;
 			sourceTree = "<group>";
@@ -541,6 +544,7 @@
 				642930F2C03928F796D9F4DC /* WindowView.swift in Sources */,
 				3B3EA9A38A2688FCFB7CF912 /* WorkspaceModel.swift in Sources */,
 				B60294F48BEAAFA86EB9E735 /* WorkspaceShell.swift in Sources */,
+				6B297631703B7D19F2FEFE85 /* WorkspaceWindowControls.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

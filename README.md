@@ -22,6 +22,8 @@ Close the main window to keep background tools running. Use the Orbit menu bar i
 
 Use the navigation bar or the **Workspace** menu while Orbit is active. Resize the window down to 440 × 360 points. In narrow windows, hover over an icon to see the tab name and scroll to reach stacked controls. Wider windows show more cards side by side. At 1380 points or wider, the script editor sits beside Playback.
 
+In full screen, click the green window button to return to your previous window size. The yellow button exits full screen first, then minimizes the workspace. With the Dock icon hidden, choose **Open Orbit** from the menu bar icon to bring the window back.
+
 | Shortcut | Page | Start here |
 | --- | --- | --- |
 | ⌘1 | Home / Overview | Check system status, open a tool or use its quick controls |
@@ -251,6 +253,8 @@ Build and run the Debug scheme again. This local file is ignored by Git and appl
 | [Orbit.icon](Resources/Orbit.icon) and [asset catalog](Resources/Assets.xcassets) | Layered app icon and shared vector mark |
 
 ### Tests
+
+Run `Scripts/test-window.sh` to check the workspace buttons with simulated full-screen notifications. For a live check, resize the workspace, enter full screen and click green to restore its previous size. Enter full screen again and click yellow to minimize. Repeat with **Hide Dock icon** enabled and disabled.
 
 Run these from the repository root. Run `Scripts/test-gestures.sh` to exercise the gesture recognizer in both unoptimized and optimized builds using synthetic contact frames. Check actual hardware separately with the Trackpad page’s touch indicator.
 

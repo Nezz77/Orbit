@@ -9,6 +9,7 @@ struct WorkspaceShell: View {
     var body: some View {
         layout
             .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+            .workspaceWindowControls()
             .onAppear {
                 workspace.attach {
                     openWindow(id: "workspace")
