@@ -21,7 +21,7 @@
 		2998FF070D8AF0E435B64CA7 /* EdgeGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4271299D400D1DB9A56EEFB5 /* EdgeGeometry.swift */; };
 		2A719E250634161972CEEC9C /* NotchViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80280F9DE0342429A9EC027C /* NotchViews.swift */; };
 		2BB8B38986B57F06BFA5A5AD /* DriftControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 261EA52C27BF68E9B58727E8 /* DriftControls.swift */; };
-		2D78D2F5B9334EBDD07D941D /* OrbitDrift.bundle in Resources */ = {isa = PBXBuildFile; fileRef = 31F1EFA4F1DE3F56CFB53DC8 /* OrbitDrift.bundle */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		2D78D2F5B9334EBDD07D941D /* OrbitDrift.saver in Resources */ = {isa = PBXBuildFile; fileRef = 31F1EFA4F1DE3F56CFB53DC8 /* OrbitDrift.saver */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		32EE5D16B6F3FE76A50822C5 /* ScreenSaverSetup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 541F8F20083FEC34B7110621 /* ScreenSaverSetup.swift */; };
 		33FFDB38DE781272DED416B0 /* SlideEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = D59BFCC61C900FB73B2D064B /* SlideEngine.swift */; };
 		3B06A57738536B85C05D7E80 /* GestureController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12A62E68F740DC285AAB65F5 /* GestureController.swift */; };
@@ -100,7 +100,7 @@
 		261EA52C27BF68E9B58727E8 /* DriftControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriftControls.swift; sourceTree = "<group>"; };
 		2C556445CE9B3E2FBD2F5DE1 /* CleanupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CleanupView.swift; sourceTree = "<group>"; };
 		2CC68E7D519FC454B0DBE5D7 /* PromptOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptOverlay.swift; sourceTree = "<group>"; };
-		31F1EFA4F1DE3F56CFB53DC8 /* OrbitDrift.bundle */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OrbitDrift.bundle; sourceTree = BUILT_PRODUCTS_DIR; };
+		31F1EFA4F1DE3F56CFB53DC8 /* OrbitDrift.saver */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OrbitDrift.saver; sourceTree = BUILT_PRODUCTS_DIR; };
 		36F9497E51B3245FB2CED5DB /* NotchGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchGeometry.swift; sourceTree = "<group>"; };
 		40E1DF6B320D4525A3BB9DBD /* OrbitStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitStorage.swift; sourceTree = "<group>"; };
 		4271299D400D1DB9A56EEFB5 /* EdgeGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EdgeGeometry.swift; sourceTree = "<group>"; };
@@ -262,7 +262,7 @@
 			isa = PBXGroup;
 			children = (
 				93E43D9E19F5EF7D480B0771 /* Orbit.app */,
-				31F1EFA4F1DE3F56CFB53DC8 /* OrbitDrift.bundle */,
+				31F1EFA4F1DE3F56CFB53DC8 /* OrbitDrift.saver */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -383,7 +383,7 @@
 			packageProductDependencies = (
 			);
 			productName = OrbitDrift;
-			productReference = 31F1EFA4F1DE3F56CFB53DC8 /* OrbitDrift.bundle */;
+			productReference = 31F1EFA4F1DE3F56CFB53DC8 /* OrbitDrift.saver */;
 			productType = "com.apple.product-type.bundle";
 		};
 		B87EF018B641D85E34ED2D32 /* Orbit */ = {
@@ -451,7 +451,7 @@
 				5FA121B4AD1FBC56111C76CE /* Licenses in Resources */,
 				40FD94FD17841D646BF73FD4 /* Orbit.icon in Resources */,
 				4BAE6C3BA827DE9307230E70 /* Wallpapers in Resources */,
-				2D78D2F5B9334EBDD07D941D /* OrbitDrift.bundle in Resources */,
+				2D78D2F5B9334EBDD07D941D /* OrbitDrift.saver in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -652,6 +652,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				MACOSX_DEPLOYMENT_TARGET = 26.6;
 				PRODUCT_BUNDLE_IDENTIFIER = com.nezz77.orbit.drift.saver;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -669,6 +670,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				MACOSX_DEPLOYMENT_TARGET = 26.6;
 				PRODUCT_BUNDLE_IDENTIFIER = com.nezz77.orbit.drift.saver;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
