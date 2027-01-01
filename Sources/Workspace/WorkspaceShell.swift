@@ -7,44 +7,56 @@ struct WorkspaceShell: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        VStack(spacing: 0) {
-            topNavigationBar
-                .padding(.top, 12)
-                .padding(.horizontal, 24)
-                .padding(.bottom, 6)
+        layout
+            .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+            .onAppear {
+                workspace.attach {
+                    openWindow(id: "workspace")
+                    NSApp.activate()
+                }
+            }
+    }
 
-            detail
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+    var layout: some View {
+        GeometryReader { proxy in
+            let narrow = proxy.size.width < 740
+            VStack(spacing: 0) {
+                topNavigationBar(narrow: narrow)
+                    .padding(.top, narrow ? 6 : 12)
+                    .padding(.horizontal, narrow ? 8 : 24)
+                    .padding(.bottom, 6)
+                detail.frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .environment(\.workspaceSize, proxy.size)
         }
         .buttonBorderShape(.capsule)
         .background { OrbitBackdrop() }
-        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
-        .onAppear {
-            workspace.attach {
-                openWindow(id: "workspace")
-                NSApp.activate()
-            }
-        }
     }
 
-    private var topNavigationBar: some View {
+    private func topNavigationBar(narrow: Bool) -> some View {
         GlassEffectContainer(spacing: 0) {
-            HStack(spacing: 12) {
-                HStack(spacing: 8) {
-                    OrbitMark(size: 26)
-                    Text("Orbit")
-                        .font(.system(size: 16, weight: .semibold))
-                        .tracking(-0.4)
+            HStack(spacing: narrow ? 6 : 12) {
+                if !narrow {
+                    HStack(spacing: 8) {
+                        OrbitMark(size: 26)
+                        Text("Orbit")
+                            .font(.system(size: 16, weight: .semibold))
+                            .tracking(-0.4)
+                    }
+                    .padding(.leading, 4)
+
+                    Divider()
+                        .frame(height: 18)
+                        .opacity(0.35)
                 }
-                .padding(.leading, 4)
 
-                Divider()
-                    .frame(height: 18)
-                    .opacity(0.35)
-
-                ViewThatFits(in: .horizontal) {
-                    navigationItems(compact: false).fixedSize()
-                    navigationItems(compact: true)
+                if narrow {
+                    navigationItems(compact: true, iconsOnly: true)
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        navigationItems(compact: false).fixedSize()
+                        navigationItems(compact: true)
+                    }
                 }
 
                 Divider()
@@ -64,8 +76,10 @@ struct WorkspaceShell: View {
                             Text(workspace.activity.batteryText)
                                 .font(.system(size: 11, weight: .semibold))
                                 .monospacedDigit()
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.88)
                         }
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, narrow ? 7 : 12)
                         .frame(height: 32)
                     }
                     .buttonStyle(NavigationControlStyle())
@@ -86,8 +100,8 @@ struct WorkspaceShell: View {
                     .accessibilityLabel("Settings")
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
+            .padding(.horizontal, narrow ? 6 : 12)
+            .padding(.vertical, narrow ? 5 : 7)
             .background {
                 // Separate the bar from the moving glass so SwiftUI doesn't fuse them.
                 GlassEffectContainer(spacing: 0) {
@@ -99,14 +113,15 @@ struct WorkspaceShell: View {
         .frame(maxWidth: .infinity, alignment: .center)
     }
 
-    private func navigationItems(compact: Bool) -> some View {
-        HStack(spacing: 4) {
+    private func navigationItems(compact: Bool, iconsOnly: Bool = false) -> some View {
+        HStack(spacing: iconsOnly ? 2 : 4) {
             ForEach(WorkspacePage.primary) { page in
                 TopNavItem(
                     title: page == .overview ? "Home" : page.title,
                     icon: page == .overview ? "house.fill" : page.icon,
                     selected: workspace.selected == page,
-                    compact: compact
+                    compact: compact,
+                    iconsOnly: iconsOnly
                 ) {
                     workspace.selected = page
                 }
@@ -153,6 +168,7 @@ private struct TopNavItem: View {
     let icon: String
     let selected: Bool
     let compact: Bool
+    let iconsOnly: Bool
     let action: () -> Void
     @State private var hovering = false
 
@@ -161,14 +177,15 @@ private struct TopNavItem: View {
             HStack(spacing: 6) {
                 Image(systemName: icon)
                     .font(.system(size: 12, weight: .semibold))
-                if !compact || selected {
+                if !iconsOnly && (!compact || selected) {
                     Text(title)
                         .font(.system(size: 12, weight: .semibold))
                 }
             }
             .foregroundStyle(.primary.opacity(selected ? 1 : 0.82))
-            .padding(.horizontal, 11)
+            .padding(.horizontal, iconsOnly ? 0 : 11)
             .padding(.vertical, 6)
+            .frame(width: iconsOnly ? 33 : nil, height: iconsOnly ? 32 : nil)
             .background {
                 if hovering && !selected {
                     Capsule().fill(.primary.opacity(0.08))
@@ -192,43 +209,47 @@ struct OrbitSettingsView: View {
 
         WorkspaceScroll {
             WorkspaceHeader(title: "Settings")
-            OrbitCard {
-                VStack(alignment: .leading, spacing: 13) {
-                    OrbitSectionTitle(title: "Appearance")
-                    Picker("Interface appearance", selection: $workspace.appearance) {
-                        ForEach(OrbitAppearance.allCases) {
-                            Text($0.rawValue.capitalized).tag($0)
+            OrbitStack(below: 900, alignment: .top) {
+                OrbitCard {
+                    VStack(alignment: .leading, spacing: 13) {
+                        OrbitSectionTitle(title: "Appearance")
+                        Picker("Interface appearance", selection: $workspace.appearance) {
+                            ForEach(OrbitAppearance.allCases) {
+                                Text($0.rawValue.capitalized).tag($0)
+                            }
                         }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .frame(maxWidth: 350)
                     }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(maxWidth: 350)
+                }
+                OrbitCard {
+                    VStack(alignment: .leading, spacing: 12) {
+                        OrbitSectionTitle(title: "Panels and gestures")
+                        Toggle("Show the notch panel", isOn: $workspace.notchEnabled)
+                        Toggle("Enable trackpad edge gestures", isOn: $gestures.enabled)
+                    }
+                    .toggleStyle(OrbitSwitch())
                 }
             }
-            OrbitCard {
-                VStack(alignment: .leading, spacing: 12) {
-                    OrbitSectionTitle(title: "Panels and gestures")
-                    Toggle("Show the notch panel", isOn: $workspace.notchEnabled)
-                    Toggle("Enable trackpad edge gestures", isOn: $gestures.enabled)
+            OrbitStack(below: 900, alignment: .top) {
+                OrbitCard {
+                    VStack(alignment: .leading, spacing: 12) {
+                        OrbitSectionTitle(title: "App behavior")
+                        Toggle("Launch Orbit at login", isOn: $workspace.launchAtLogin)
+                        Toggle("Hide Dock icon (run in menu bar)", isOn: $workspace.hideDockIcon)
+                    }
+                    .toggleStyle(OrbitSwitch())
                 }
-                .toggleStyle(OrbitSwitch())
-            }
-            OrbitCard {
-                VStack(alignment: .leading, spacing: 12) {
-                    OrbitSectionTitle(title: "App behavior")
-                    Toggle("Launch Orbit at login", isOn: $workspace.launchAtLogin)
-                    Toggle("Hide Dock icon (run in menu bar)", isOn: $workspace.hideDockIcon)
-                }
-                .toggleStyle(OrbitSwitch())
-            }
-            OrbitCard {
-                VStack(alignment: .leading, spacing: 12) {
-                    OrbitSectionTitle(title: "About Orbit")
-                    Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0")")
-                        .foregroundStyle(.secondary)
-                    if let licenses = Bundle.main.resourceURL?.appending(path: "Licenses") {
-                        Button("Open source acknowledgments") { NSWorkspace.shared.open(licenses) }
-                            .buttonStyle(.glass)
+                OrbitCard {
+                    VStack(alignment: .leading, spacing: 12) {
+                        OrbitSectionTitle(title: "About Orbit")
+                        Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0")")
+                            .foregroundStyle(.secondary)
+                        if let licenses = Bundle.main.resourceURL?.appending(path: "Licenses") {
+                            Button("Open source acknowledgments") { NSWorkspace.shared.open(licenses) }
+                                .buttonStyle(.glass)
+                        }
                     }
                 }
             }

@@ -531,6 +531,7 @@ private struct NotchCard<Content: View>: View {
 }
 
 struct NotchSettingsView: View {
+    @Environment(\.workspaceSize) private var size
     @Bindable var workspace: WorkspaceModel
 
     var body: some View {
@@ -545,24 +546,28 @@ struct NotchSettingsView: View {
             OrbitCard {
                 VStack(alignment: .leading, spacing: 12) {
                     OrbitSectionTitle(title: "Shape & Appearance")
-                    Picker("Shape style", selection: $workspace.notchShapeStyle) {
-                        ForEach(NotchShapeStyle.allCases) { Text($0.rawValue).tag($0) }
+                    OrbitStack(below: 560, spacing: 12, rowSpacing: 6) {
+                        Text("Shape style").accessibilityHidden(true)
+                        Picker("Shape style", selection: $workspace.notchShapeStyle) {
+                            ForEach(NotchShapeStyle.allCases) { Text($0.rawValue).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
                     }
-                    .pickerStyle(.segmented)
 
-                    HStack(spacing: 18) {
+                    OrbitWrap(spacing: 18) {
                         Toggle("Liquid Glass surface", isOn: $workspace.notchUseLiquidGlass)
                         Toggle("Minimalistic mode", isOn: $workspace.notchMinimalistic)
                         Toggle("Haptic feedback", isOn: $workspace.notchHaptics)
                     }
                     .toggleStyle(OrbitSwitch())
 
-                    HStack(spacing: 20) {
+                    OrbitStack(below: 760, spacing: 20) {
                         sizeSlider("Width", value: $workspace.notchDimensions.width, in: workspace.notchDimensions.widthRange)
                         sizeSlider("Height", value: $workspace.notchDimensions.height, in: workspace.notchDimensions.heightRange)
                     }
 
-                    HStack(spacing: 20) {
+                    OrbitStack(below: 760, spacing: 20) {
                         sizeSlider("Top radius", value: $workspace.notchTopRadius, in: 4...36)
                         sizeSlider("Bottom radius", value: $workspace.notchBottomRadius, in: 8...40)
                     }
@@ -578,7 +583,7 @@ struct NotchSettingsView: View {
             OrbitCard {
                 VStack(alignment: .leading, spacing: 12) {
                     OrbitSectionTitle(title: "Notch Tabs")
-                    HStack(spacing: 18) {
+                    OrbitWrap(spacing: 18) {
                         Toggle("Shelf", isOn: $workspace.notchEnableShelf)
                         Toggle("Timer", isOn: $workspace.notchEnableTimerTab)
                         Toggle("Clipboard", isOn: $workspace.notchEnableClipboardTab)
@@ -610,13 +615,13 @@ struct NotchSettingsView: View {
                     }
 
                     Divider()
-                    HStack(spacing: 18) {
+                    OrbitWrap(spacing: 18) {
                         Toggle("Show timer in notch", isOn: $workspace.notchShowTimer)
                         Toggle("Show battery in notch", isOn: $workspace.notchShowBattery)
                         Toggle("Show active downloads", isOn: $workspace.notchShowDownloads)
                     }
                     .toggleStyle(OrbitSwitch())
-                    HStack(spacing: 18) {
+                    OrbitWrap(spacing: 18) {
                         Toggle("Show CPU in expanded notch", isOn: $workspace.notchShowCPU)
                         Toggle("Show media controls in notch", isOn: $workspace.notchShowMedia)
                     }
@@ -625,7 +630,8 @@ struct NotchSettingsView: View {
             }
 
             GlassEffectContainer(spacing: 14) {
-                HStack(spacing: 14) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14),
+                                         count: size.width < 860 ? 2 : 4), spacing: 14) {
                     stat("Battery", workspace.activity.batteryText, workspace.activity.batterySymbol, .orbitMint)
                     stat("CPU", workspace.activity.cpuText, "cpu", .orbitAccent)
                     stat("Memory", workspace.activity.memoryText, "memorychip", .orbitBlue)
@@ -633,7 +639,7 @@ struct NotchSettingsView: View {
                 }
             }
 
-            HStack(alignment: .top, spacing: 14) {
+            OrbitStack(below: 790, spacing: 14, alignment: .top) {
                 OrbitCard {
                     VStack(alignment: .leading, spacing: 13) {
                         OrbitSectionTitle(title: "Timer")
@@ -657,9 +663,9 @@ struct NotchSettingsView: View {
 
             OrbitCard {
                 VStack(alignment: .leading, spacing: 13) {
-                    HStack {
+                    OrbitStack(below: 720) {
                         OrbitSectionTitle(title: "Clipboard history")
-                        Spacer()
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         OrbitPicker("Max items", selection: $activity.clipboardLimit,
                                     options: [10, 15, 25, 50]) { "\($0) items" }
                         .fixedSize()

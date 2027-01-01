@@ -6,29 +6,44 @@ struct DriftWindowView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let wide = geometry.size.width > 1150
-            let detailWidth = min(395, max(304, geometry.size.width * 0.319))
-            let previewWidth = geometry.size.width - 96 - detailWidth
+            let width = geometry.size.width
+            let stacked = width < 880
+            let inset: CGFloat = width < 740 ? 16 : 32
+            let detailWidth = min(430, max(304, width * 0.319))
+            let previewWidth = max(1, width - 2 * inset - (stacked ? 0 : 32 + detailWidth))
+            let short = geometry.size.height < 500
+            let idealHeight = stacked ? previewWidth * 9 / 16 : max(335, min(previewWidth * 0.58, 680))
+            let previewHeight = min(idealHeight, max(160, geometry.size.height - (short ? 90 : 150)))
+            let layout = stacked ? AnyLayout(VStackLayout(spacing: 20)) : AnyLayout(HStackLayout(alignment: .top, spacing: 32))
             let compact = geometry.size.height < 760
             VStack(spacing: 0) {
-                toolbar
+                toolbar(width: width)
                 Rule()
                 if model.expanded {
                     DriftPreview(model: model).padding(22)
                 } else {
                     ScrollView {
                         VStack(spacing: compact ? 24 : 31) {
-                            HStack(spacing: 32) {
-                                DriftPreview(model: model).frame(width: previewWidth)
-                                Inspector(model: model).frame(width: detailWidth)
+                            layout {
+                                DriftPreview(model: model)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: previewHeight)
+                                Inspector(model: model)
+                                    .frame(width: stacked ? nil : detailWidth, height: stacked ? nil : max(335, previewHeight))
                             }
-                            .frame(height: max(335, min(previewWidth * 0.58, 540)))
-                            LibraryView(model: model, columns: wide ? 5 : 4)
+                            LibraryView(model: model, columns: max(2, Int((width - inset * 2 + 18) / 226)))
                         }
-                        .padding(.horizontal, 32).padding(.top, compact ? 20 : 26).padding(.bottom, compact ? 18 : 25)
+                        .padding(.horizontal, inset)
+                        .padding(.top, compact ? 20 : 26).padding(.bottom, compact ? 18 : 25)
+                        if short {
+                            Rule()
+                            statusBar(width: width)
+                        }
                     }
-                    Rule()
-                    statusBar
+                    if !short {
+                        Rule()
+                        statusBar(width: width)
+                    }
                 }
             }
         }
@@ -57,11 +72,14 @@ struct DriftWindowView: View {
         }
         .modifier(FileDrop(model: model, dropping: $dropping))
         .sheet(item: $model.sheet) { sheet in
-            if sheet == .reset {
-                ResetWallpaper(model: model)
-            } else {
-                Preferences(model: model, setup: sheet == .setup)
+            Group {
+                if sheet == .reset {
+                    ResetWallpaper(model: model)
+                } else {
+                    Preferences(model: model, setup: sheet == .setup)
+                }
             }
+            .modifier(DriftSheetLayout())
         }
         .alert("Drift", isPresented: .init(get: { model.problem != nil && model.sheet == nil },
                                            set: { if !$0 { model.problem = nil } })) {
@@ -76,7 +94,7 @@ struct DriftWindowView: View {
         .background(PreviewVisibility(visible: $model.previewVisible))
     }
 
-    private var toolbar: some View {
+    private func toolbar(width: CGFloat) -> some View {
         HStack(spacing: 11) {
             DriftMark().stroke(LinearGradient(colors: [Color.lavender, Color.lilac], startPoint: .topLeading, endPoint: .bottomTrailing),
                                style: StrokeStyle(lineWidth: 3.4, lineCap: .round))
@@ -84,21 +102,26 @@ struct DriftWindowView: View {
             Text("Drift").font(.system(size: 22, weight: .bold, design: .rounded))
             Spacer()
             Button { model.requestReset() } label: {
-                Label("Reset Wallpaper", systemImage: "arrow.counterclockwise")
-                    .font(.system(size: 13, weight: .medium))
-                    .padding(.horizontal, 15).frame(height: 35)
+                if width < 650 {
+                    Image(systemName: "arrow.counterclockwise").frame(width: 35, height: 35)
+                } else {
+                    Label("Reset Wallpaper", systemImage: "arrow.counterclockwise")
+                        .font(.system(size: 13, weight: .medium))
+                        .padding(.horizontal, 15).frame(height: 35)
+                }
             }
             .buttonStyle(SoftButton())
             .disabled(!model.canReset)
+            .accessibilityLabel("Reset Wallpaper")
             .help(model.canReset ? "Restore your macOS wallpaper and keep your library" : "Already using the system wallpaper")
             Button { model.openPicker() } label: {
                 HStack(spacing: 8) {
                     if let progress = model.progress {
                         ProgressView().controlSize(.small)
-                        Text(progress)
+                        Text(progress).lineLimit(1).truncationMode(.middle).help(progress)
                     } else {
                         Image(systemName: "plus")
-                        Text("Import Wallpaper")
+                        Text(width < 530 ? "Import" : "Import Wallpaper")
                     }
                 }
                 .font(.system(size: 13, weight: .semibold))
@@ -114,44 +137,49 @@ struct DriftWindowView: View {
             .buttonStyle(SoftButton())
             .help("Drift settings")
         }
-        .padding(.horizontal, 28)
-        .frame(height: 64)
+        .padding(.horizontal, width < 740 ? 16 : 28)
+        .frame(height: width < 740 ? 52 : 64)
 
     }
 
-    private var statusBar: some View {
-        HStack(spacing: 18) {
-            ForEach([Destination.desktop, .lock], id: \.self) { destination in
-                let choice = destination == .desktop ? model.library.desktop : model.library.lock
-                let name = model.library.item(choice?.id)?.name
-                let pending = destination == .lock && model.needsLockSetup
-                Button {
-                    model.selectCurrent(destination)
-                    if destination == .lock && choice != nil { model.sheet = .setup }
-                } label: {
-                    HStack(spacing: 7) {
-                        Image(systemName: destination.symbol)
-                        Text(destination.rawValue)
-                        if pending {
-                            Label("Finish setup", systemImage: "exclamationmark.circle")
-                                .foregroundStyle(Color.orbitAmber)
-                        } else {
-                            Text(name ?? "System").foregroundStyle(name == nil ? Color.soft : Color.lavender)
-                                .lineLimit(1).truncationMode(.middle)
-                        }
-                    }.contentShape(Rectangle())
-                }
-                .help(destination == .lock ? "Lock Screen setup" : "View desktop selection")
-                if destination == .desktop {
-                    if choice != nil {
-                        Button { model.paused.toggle() } label: {
-                            Image(systemName: model.paused ? "play.circle" : "pause.circle").font(.system(size: 16))
-                        }.help(model.paused ? "Resume desktop" : "Pause desktop")
+    private func statusBar(width: CGFloat) -> some View {
+        let layout = width < 820
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 18))
+        return layout {
+            HStack(spacing: width < 610 ? 10 : 18) {
+                ForEach([Destination.desktop, .lock], id: \.self) { destination in
+                    let choice = destination == .desktop ? model.library.desktop : model.library.lock
+                    let name = model.library.item(choice?.id)?.name
+                    let pending = destination == .lock && model.needsLockSetup
+                    Button {
+                        model.selectCurrent(destination)
+                        if destination == .lock && choice != nil { model.sheet = .setup }
+                    } label: {
+                        HStack(spacing: 7) {
+                            Image(systemName: destination.symbol)
+                            Text(destination.rawValue)
+                            if pending {
+                                Label("Finish setup", systemImage: "exclamationmark.circle")
+                                    .foregroundStyle(Color.orbitAmber)
+                            } else {
+                                Text(name ?? "System").foregroundStyle(name == nil ? Color.soft : Color.lavender)
+                                    .lineLimit(1).truncationMode(.middle)
+                            }
+                        }.contentShape(Rectangle())
                     }
-                    Rectangle().fill(Color.line).frame(width: 1, height: 16)
+                    .help(destination == .lock ? "Lock Screen setup" : "View desktop selection")
+                    if destination == .desktop {
+                        if choice != nil {
+                            Button { model.paused.toggle() } label: {
+                                Image(systemName: model.paused ? "play.circle" : "pause.circle").font(.system(size: 16))
+                            }.help(model.paused ? "Resume desktop" : "Pause desktop")
+                        }
+                        Rectangle().fill(Color.line).frame(width: 1, height: 16)
+                    }
                 }
             }
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .leading)
             if let message = model.notice {
                 Label(message, systemImage: "checkmark.circle.fill").foregroundStyle(Color.lavender)
             } else {
@@ -162,8 +190,8 @@ struct DriftWindowView: View {
         .buttonStyle(.plain)
         .foregroundStyle(.white.opacity(0.87))
         .lineLimit(1)
-        .padding(.horizontal, 32)
-        .frame(height: 45)
+        .padding(.horizontal, width < 740 ? 16 : 32)
+        .frame(height: width < 820 ? 61 : 45)
         .background(.white.opacity(0.017))
     }
 }
@@ -253,6 +281,21 @@ private struct Inspector: View {
     }
 }
 
+private struct DriftSheetLayout: ViewModifier {
+    @Environment(\.workspaceSize) private var size
+
+    func body(content: Content) -> some View {
+        ViewThatFits(in: .vertical) {
+            content.fixedSize(horizontal: false, vertical: true)
+            ScrollView { content }
+        }
+        .frame(width: min(446, max(380, size.width - 24)))
+        .frame(maxHeight: max(280, size.height - 56))
+        .background(Color.ink)
+        .environment(\.colorScheme, .dark)
+    }
+}
+
 private struct ResetWallpaper: View {
     @ObservedObject var model: DriftModel
     @Environment(\.dismiss) private var dismiss
@@ -291,9 +334,7 @@ private struct ResetWallpaper: View {
             }
         }
         .font(.system(size: 14)).lineSpacing(3)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(26).frame(width: 446)
-        .background(Color.ink).environment(\.colorScheme, .dark)
+        .padding(26)
     }
 }
 
@@ -369,11 +410,7 @@ private struct Preferences: View {
         }
         .onAppear { model.refreshLockStatus() }
         .font(.system(size: 14))
-        .fixedSize(horizontal: false, vertical: true)
         .padding(26)
-        .frame(width: 446)
-        .background(Color.ink)
-        .environment(\.colorScheme, .dark)
     }
 
     private var openScreenSaver: some View {

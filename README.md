@@ -20,7 +20,7 @@ Close the main window to keep background tools running. Use the Orbit menu bar i
 
 ## Workspace shortcuts
 
-Use the navigation bar or the **Workspace** menu while Orbit is active.
+Use the navigation bar or the **Workspace** menu while Orbit is active. Resize the window down to 440 × 360 points. In narrow windows, hover over an icon to see the tab name and scroll to reach stacked controls. Wider windows show more cards side by side. At 1380 points or wider, the script editor sits beside Playback.
 
 | Shortcut | Page | Start here |
 | --- | --- | --- |
@@ -45,25 +45,32 @@ Type or paste a script, or choose **Import Text…** for a plain-text file. Orbi
 
 **Notch** attaches the overlay to the top edge of the display with the camera cutout, even when the workspace is on another monitor. The status and progress sit on opposite sides of the camera. The script starts below it. Without a cutout, the overlay uses the top center of the current display.
 
-Choose a control in **Playback** or on the live overlay. Orbit remembers the selection.
+Choose **Manual**, **Auto-scroll** or **Follow Voice** in **Playback**. Orbit remembers your mode and keeps your place when you switch.
 
 - **Follow Voice** listens for the words in your script. Allow Microphone and Speech Recognition if prompted. When the header says **Listening**, start reading at the highlighted word. The script waits when you stop speaking.
   - **Following** means Orbit is matching the script. Read words dim and the next word stays highlighted. Enclose silent stage directions in square brackets, like `[pause]`.
   - If you skip a line, read a few consecutive words from the next passage. Orbit checks up to 32 spoken words ahead. If **Pick a line** appears, click the line you want to read in the overlay. You can also click a previous line to repeat it.
 - **Auto-scroll** advances at your chosen speed. Select **Fixed Speed** for continuous scrolling or **Voice Activated** to advance at that speed only while speaking.
-- Turn both off to read manually. Switching modes keeps your place. **Pause** stops playback and the microphone until you resume.
+- **Manual** lets you scroll by hand. On the live overlay, turn off both Follow Voice and Auto-scroll to return to Manual. **Pause** stops playback and the microphone until you resume.
 
-In **Playback**, turn on **Follow Voice** and choose a **Speech engine** and **Speech language**. Pause before changing either setting during a presentation. Each engine remembers its own language.
+In **Playback**, choose **Apple Speech** or **Telegram TinyASR**, pick your script language, turn on **Follow Voice** and press **Start**. Both engines are visible even when Auto-scroll is on. Pause before switching during a presentation. Each engine remembers its own language.
 
-- **Apple Speech** is the default. Choose the system language, US or UK English, French, German, Japanese or Spanish. Availability depends on macOS on-device speech support.
+- **Apple Speech** is the default. Orbit uses progressive on-device dictation when the selected macOS language is installed and falls back to the existing on-device recognizer when necessary. Choose the system language, US or UK English, French, German, Japanese or Spanish.
 - **Telegram TinyASR** runs on your Mac. It supports the same language choices plus Hindi, Italian, Portuguese, Sinhala and Tamil. **System language** uses your Mac’s language. Choose the script language explicitly if it differs. Both English options use the same English model.
-- On first use, press **Start** with an internet connection. Orbit fetches the selected [TinyASR language pack and shared speech detector](https://huggingface.co/TelegramMessenger/TinyASR/tree/main/models) from Hugging Face, about 34–41 MB together. Orbit checks their SHA-256 hashes and reuses the files offline. To prepare for an offline presentation, wait for **Listening** before disconnecting.
+- **Offline from the first launch** — The [English, Spanish, Italian and Portuguese model and speech detector](Resources/TinyASR) ship inside Orbit.app. Select **Telegram TinyASR** and one of these languages to use them without a connection.
+- Other TinyASR languages need one [language pack](https://huggingface.co/TelegramMessenger/TinyASR/tree/main/models) from Hugging Face, about 32–39 MB. Orbit verifies SHA-256 hashes and reuses each downloaded pack offline. To prepare for a presentation, start Follow Voice and wait for **Listening** before disconnecting.
 
-TinyASR processes microphone audio locally and uses the upcoming script words to help recognize uncommon terms. Orbit skips bracketed stage directions and refreshes the context as you advance. The model download sends neither audio nor script text.
+TinyASR processes microphone audio locally and uses upcoming script words to recognize uncommon terms. Orbit skips bracketed stage directions and refreshes the context as you advance. Model downloads send neither audio nor script text. Both engines can recover from missed articles, small word errors and differences in number formatting in English scripts.
 
-Use the small and large **A** buttons at the top right of the overlay to resize the script as you read. Hold a button to keep changing the size, or use **Playback → Font size** (12–48 pt). Orbit remembers the size and wraps the words to fit the window. Full Screen scales the text up. Choose **Near Top** as the reading position to see more of the upcoming script.
+Under **Playback → Text & cues**, choose the font, size (12–48 pt), alignment, reading position, highlight color and unread brightness. Choose **Near Top** to see more of the upcoming script. You can also hold either **A** button on the live overlay to resize the text. Orbit remembers the size and wraps the words to fit the window.
 
-Adjust typeface, highlight color, alignment, unread text brightness, overlay size and opacity. For a mirror rig, flip the script horizontally, vertically or both. In the active overlay, **Space** pauses or resumes, the arrow buttons jump eight words in either direction, and **Esc** stops playback.
+Under **Overlay**, choose the placement, width, height and opacity. Turn on **Mirror script** to flip the text horizontally, vertically or both.
+
+- **Floating** lets you drag the window edges or use the sliders during a presentation. Orbit remembers the size when you reopen the teleprompter or relaunch the app. If you switch to a smaller display, the window fits the available space.
+- **Notch** keeps its own width and height. Changing one placement leaves the other alone.
+- **Full Screen** uses the display dimensions and scales the text up.
+
+In the active overlay, **Space** pauses or resumes, the arrow buttons jump eight words in either direction, and **Esc** stops playback.
 
 ## Notch
 
@@ -181,7 +188,7 @@ Review permissions in **System Settings → Privacy & Security**. Enable Microph
 | Location | Contents |
 | --- | --- |
 | `~/Library/Application Support/Orbit/Draft.txt` | Current teleprompter script |
-| `~/Library/Application Support/Orbit/TinyASR/` | Verified model files grouped by revision. Removing a pack while Orbit is closed causes a download on its next use. |
+| `~/Library/Application Support/Orbit/TinyASR/` | Additional language packs grouped by revision. The built-in model and speech detector load directly from the app. |
 | `~/Library/Application Support/Orbit/Downloads/` | Queue.json with source URLs and paths, .prismpart files, .prism.json checkpoints, resume data, staged files and partial video transfers |
 | Chosen download folder | Completed files |
 | `~/Library/Application Support/Orbit/Drift/` | Library.json, media copies, thumbnails, favorites and assignments, separate from standalone Drift |
@@ -195,7 +202,7 @@ Treat the script, quick note and download history as private. URLs can include t
 | Symptom | Try this |
 | --- | --- |
 | Orbit is running but its window is missing | Select **Open Orbit** in the menu bar. Check **Hide Dock icon** in Settings. |
-| Follow Voice will not start | Check Microphone access and the selected language. For Apple Speech, check Speech Recognition access. For TinyASR, connect to the internet for the first download and try again. |
+| Follow Voice will not start | Check Microphone access and the selected language. For Apple Speech, check Speech Recognition access. TinyASR needs an initial download only for languages outside the built-in pack. |
 | Edge slides do nothing | Check **Edge gestures** and touch the pad. If **Waiting for touch** persists, choose **Reconnect** or **Try Again**. If **Touch detected** appears, check the activation key and try **Full height** or a wider starting area. |
 | Levels jump or one gesture runs twice | Keep only one copy of Orbit running. A copy launched from Xcode can receive the same touches as an installed copy. |
 | Media buttons do nothing | Use **Allow Accessibility** in Orbit and check the app’s entry in macOS Accessibility settings. |
@@ -255,7 +262,7 @@ Scripts/test-downloads.sh
 
 Run `Scripts/test-voice.sh` to test matching without a microphone or display. After building the Debug scheme, run `Scripts/test-teleprompter.sh` in a graphical session to check top-edge placement, resizing, manual scrolling, simulated speech transcripts, permission errors and resume behavior. The test shows a temporary script using isolated preferences.
 
-Run `Scripts/test-tinyasr.sh` for offline model and transcript checks. Add `--speech` to download the English test pack and speech detector into `.build/tiny-test-models` and stream two synthesized voices through TinyASR and the script matcher. This test uses the macOS Samantha and Rishi voices and leaves the microphone closed.
+Run `Scripts/test-tinyasr.sh` for offline model and transcript checks. Add `--speech` to stream two synthesized voices through the bundled model and check that the cue advances during speech with an empty cache. The test uses the macOS Samantha and Rishi voices and leaves the microphone closed. Set `ORBIT_TEST_MODELS` to the full path of a built app’s `Contents/Resources/TinyASR` directory to exercise the packaged files.
 
 Run `Scripts/test-notch.sh` after the same Debug build to check live panel resizing, camera alignment, preview dismissal and separate size preferences for each mode.
 

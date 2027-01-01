@@ -82,30 +82,34 @@ struct CleanupView: View {
     }
 
     private var summary: some View {
-        HStack(spacing: 17) {
-            OrbitIcon(name: "internaldrive", color: .orbitMint)
-            VStack(alignment: .leading, spacing: 4) {
-                Text("\(formattedSize(model.scanBytes)) found")
-                    .font(.system(size: 17, weight: .semibold))
-                Text("\(model.selection.count.formatted()) selected · \(formattedSize(model.selectedBytes))")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
-            Spacer()
-            if model.cleaning { ProgressView().controlSize(.small) }
-            Toggle("Dry run", isOn: $model.dryRun)
-                .toggleStyle(OrbitSwitch())
-            Button(model.dryRun ? "Preview Cleanup…" : "Move to Trash…", systemImage: model.dryRun ? "eye" : "trash") {
-                if model.dryRun {
-                    model.moveSelectionToTrash()
-                } else {
-                    confirming = true
+        OrbitStack(below: 690, spacing: 17) {
+            HStack(spacing: 12) {
+                OrbitIcon(name: "internaldrive", color: .orbitMint)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(formattedSize(model.scanBytes)) found")
+                        .font(.system(size: 17, weight: .semibold))
+                    Text("\(model.selection.count.formatted()) selected · \(formattedSize(model.selectedBytes))")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
                 }
+                Spacer()
+                if model.cleaning { ProgressView().controlSize(.small) }
             }
-                .buttonStyle(.glass)
-                .controlSize(.large)
-                .disabled(model.selection.isEmpty || model.cleaning)
+            HStack(spacing: 12) {
+                Toggle("Dry run", isOn: $model.dryRun)
+                    .toggleStyle(OrbitSwitch())
+                Button(model.dryRun ? "Preview Cleanup…" : "Move to Trash…", systemImage: model.dryRun ? "eye" : "trash") {
+                    if model.dryRun {
+                        model.moveSelectionToTrash()
+                    } else {
+                        confirming = true
+                    }
+                }
+                    .buttonStyle(.glass)
+                    .controlSize(.large)
+                    .disabled(model.selection.isEmpty || model.cleaning)
+            }
         }
         .padding(13)
         .glassEffect(.regular, in: .rect(cornerRadius: 17))
@@ -113,21 +117,21 @@ struct CleanupView: View {
 
     private var results: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
+            OrbitStack(below: 600, spacing: 12) {
                 OrbitPicker("Filter cleanup by category", selection: $model.category,
                             options: [nil] + CleanupCategory.allCases.map(Optional.some), showsLabel: false) {
                     $0?.rawValue ?? "All categories"
                 }
-                .frame(maxWidth: 220)
-
-                Spacer()
-                if !model.visibleItems.isEmpty {
-                    Button("Select Visible") { model.selection.formUnion(model.visibleItems.map(\.id)) }
-                        .buttonStyle(.glass)
-                }
-                if !model.selection.isEmpty {
-                    Button("Clear Selection") { model.selection.removeAll() }
-                        .buttonStyle(.glass)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 8) {
+                    if !model.visibleItems.isEmpty {
+                        Button("Select Visible") { model.selection.formUnion(model.visibleItems.map(\.id)) }
+                            .buttonStyle(.glass)
+                    }
+                    if !model.selection.isEmpty {
+                        Button("Clear Selection") { model.selection.removeAll() }
+                            .buttonStyle(.glass)
+                    }
                 }
             }
             .disabled(model.cleaning)

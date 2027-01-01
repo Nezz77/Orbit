@@ -6,12 +6,14 @@ struct LibraryView: View {
 
     var body: some View {
         VStack(spacing: 17) {
-            HStack(spacing: 10) {
-                Text("Library").font(.system(size: 21, weight: .semibold))
-                Text("\(model.visible.count)").font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Color.soft).padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(Color.raised, in: Capsule())
-                Spacer()
+            OrbitStack(below: 530, spacing: 10) {
+                HStack(spacing: 10) {
+                    Text("Library").font(.system(size: 21, weight: .semibold))
+                    Text("\(model.visible.count)").font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color.soft).padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Color.raised, in: Capsule())
+                    Spacer()
+                }
                 HStack(spacing: 2) {
                     ForEach(CollectionFilter.allCases, id: \.self) { filter in
                         let chosen = filter == model.filter

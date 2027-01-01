@@ -13,7 +13,7 @@ struct OrbitApp: App {
                 }
                 .preferredColorScheme(workspace.appearance.colorScheme)
                 .tint(.orbitAccent)
-                .frame(minWidth: 860, minHeight: 590)
+                .frame(minWidth: 440, minHeight: 360)
         }
         .defaultSize(width: 1120, height: 748)
         .defaultPosition(.center)

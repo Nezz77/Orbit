@@ -56,16 +56,77 @@ struct OrbitIcon: View {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var workspaceSize = CGSize(width: 1120, height: 748)
+}
+
+// Change the layout without replacing the controls, text selections or keyboard focus.
+struct OrbitStack<Content: View>: View {
+    @Environment(\.workspaceSize) private var size
+    var below: CGFloat = 800
+    var spacing: CGFloat = 16
+    var rowSpacing: CGFloat = 12
+    var alignment: VerticalAlignment = .center
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        let layout = size.width < below
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: rowSpacing))
+            : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
+        layout { content }
+    }
+}
+
+/// Keep groups of buttons and switches intact, wrapping between controls.
+struct OrbitWrap: Layout {
+    var spacing: CGFloat = 12
+    var rowSpacing: CGFloat = 10
+
+    private func layout(width: CGFloat, subviews: Subviews) -> (size: CGSize, frames: [CGRect]) {
+        var frames: [CGRect] = []
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var height: CGFloat = 0
+        var used: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0 && x + size.width > width {
+                y += height + rowSpacing
+                height = 0
+                x = 0
+            }
+            frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
+            height = max(height, size.height)
+            used = max(used, x + size.width)
+            x += size.width + spacing
+        }
+        return (CGSize(width: used, height: y + height), frames)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        layout(width: proposal.width ?? .infinity, subviews: subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let result = layout(width: bounds.width, subviews: subviews)
+        for (view, frame) in zip(subviews, result.frames) {
+            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                       proposal: ProposedViewSize(frame.size))
+        }
+    }
+}
+
 struct WorkspaceHeader<Action: View>: View {
+    @Environment(\.workspaceSize) private var size
     let title: String
     var subtitle: String?
     @ViewBuilder var action: Action
 
     var body: some View {
-        HStack(spacing: 20) {
+        OrbitStack(below: 740, spacing: 20) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(title)
-                    .font(.system(size: 33, weight: .semibold))
+                    .font(.system(size: size.width < 740 ? 27 : 33, weight: .semibold))
                     .tracking(-1.05)
                     .accessibilityAddTraits(.isHeader)
                 if let subtitle {
@@ -75,8 +136,8 @@ struct WorkspaceHeader<Action: View>: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Spacer(minLength: 0)
-            action
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 10) { action }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -134,16 +195,17 @@ struct OrbitEmptyState: View {
 }
 
 struct WorkspaceScroll<Content: View>: View {
+    @Environment(\.workspaceSize) private var size
     @ViewBuilder var content: Content
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: size.width < 740 ? 14 : 22) {
                 content
             }
-            .frame(maxWidth: 1100)
-            .padding(.horizontal, 30)
-            .padding(.top, 20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, size.width < 740 ? 14 : 30)
+            .padding(.top, size.width < 740 ? 10 : 20)
             .padding(.bottom, 30)
             .frame(maxWidth: .infinity)
         }

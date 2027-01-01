@@ -9,9 +9,6 @@ struct DownloadsView: View {
     @State private var searchQuery = ""
     @State private var filter: DownloadFilter = .all
 
-    private let columns = [GridItem(.flexible(minimum: 130), alignment: .leading),
-                           GridItem(.flexible(minimum: 130), alignment: .leading)]
-
     var body: some View {
         WorkspaceScroll {
             WorkspaceHeader(title: "Downloads", subtitle: "Download files and public videos from YouTube, Instagram, Facebook and more.") {
@@ -37,14 +34,14 @@ struct DownloadsView: View {
                         .help("Choose Video page to look for embedded videos on other websites.")
                     }
                     if !ready {
-                        HStack {
+                        OrbitWrap(spacing: 8) {
                             Text("For videos, run in Terminal")
                             Text("brew install yt-dlp ffmpeg deno").monospaced().textSelection(.enabled)
                             Button("Check again") { ready = VideoDownload.isReady }
                         }
                         .font(.caption)
                     }
-                    HStack(alignment: .center, spacing: 10) {
+                    OrbitStack(below: 560, spacing: 10, rowSpacing: 8) {
                         TextField("Paste file or video links, one per line", text: $linkText, axis: .vertical)
                             .textFieldStyle(.roundedBorder)
                             .lineLimit(1...4)
@@ -56,37 +53,35 @@ struct DownloadsView: View {
                             .disabled(linkText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
 
-                    HStack(spacing: 8) {
+                    OrbitStack(below: 610, spacing: 8) {
                         Label(manager.folder.path(percentEncoded: false), systemImage: "folder")
                             .lineLimit(1)
                             .truncationMode(.middle)
                             .help(manager.folder.path(percentEncoded: false))
-                        Spacer()
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         Toggle("Sound on complete", isOn: $manager.soundOnComplete)
                             .toggleStyle(OrbitSwitch())
                     }
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
-                    HStack(spacing: 16) {
+                    OrbitWrap(spacing: 16) {
                         OrbitPicker("Concurrent transfers", selection: $manager.maxConcurrent, options: Array(1...5)) { String($0) }
                             .fixedSize()
                         OrbitPicker("Connections per file", selection: $manager.connectionsPerFile,
                                     options: DownloadManager.connectionChoices) { $0 == 1 ? "1 (Single)" : String($0) }
                             .fixedSize()
                             .help("Maximum parallel requests for each new or resumed direct download. Servers without byte ranges use one stream.")
-                        Spacer()
                         OrbitPicker("Timeout", selection: $manager.timeoutSeconds, options: [15, 30, 60, 120]) { "\($0)s" }
                             .fixedSize()
                     }
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
-                    HStack(spacing: 16) {
+                    OrbitWrap(spacing: 16) {
                         Toggle("Auto-start", isOn: $manager.autoStart)
                         Toggle("Sort by type", isOn: $manager.useCategoryFolders)
                         Toggle("Prune deleted", isOn: $manager.removeDeletedFiles)
-                        Spacer()
                     }
                     .toggleStyle(OrbitSwitch())
                     .font(.caption)
@@ -102,10 +97,12 @@ struct DownloadsView: View {
             }
 
             VStack(alignment: .leading, spacing: 11) {
-                HStack {
-                    OrbitSectionTitle(title: "Transfers")
-                    Spacer()
-                    TransferSearch(query: $searchQuery)
+                OrbitStack(below: 660, spacing: 10, rowSpacing: 8) {
+                    HStack {
+                        OrbitSectionTitle(title: "Transfers")
+                        Spacer()
+                        TransferSearch(query: $searchQuery)
+                    }
                     Picker("Filter transfers", selection: $filter) {
                         ForEach(DownloadFilter.allCases) { Text($0.rawValue).tag($0) }
                     }
@@ -115,7 +112,7 @@ struct DownloadsView: View {
                 }
 
                 if !manager.items.isEmpty {
-                    HStack(spacing: 8) {
+                    OrbitWrap(spacing: 8) {
                         if manager.items.contains(where: { $0.phase == .downloading || $0.phase == .queued }) {
                             Button("Pause All", systemImage: "pause.fill") { manager.pauseAll() }
                                 .buttonStyle(.glass)

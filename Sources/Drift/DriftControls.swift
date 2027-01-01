@@ -23,7 +23,7 @@ struct DriftCard: View {
 
     var body: some View {
         OrbitCard(padding: 15) {
-            HStack(spacing: 12) {
+            OrbitStack(below: 740, spacing: 12) {
                 VStack(alignment: .leading, spacing: 9) {
                     Label("Drift", systemImage: WorkspacePage.drift.icon)
                         .font(.headline)
@@ -41,30 +41,32 @@ struct DriftCard: View {
                     .controlSize(.small)
                 }
                 .frame(width: 190, alignment: .leading)
-                ForEach(Wallpaper.collection) { item in
-                    Button {
-                        model.filter = .all
-                        model.expanded = false
-                        model.select(item)
-                        open()
-                    } label: {
-                        Color.black
-                            .frame(height: 93)
-                            .overlay {
-                                if let image = NSImage(contentsOf: model.files.thumbnail(item)) {
-                                    Image(nsImage: image).resizable().scaledToFill()
+                HStack(spacing: 10) {
+                    ForEach(Wallpaper.collection) { item in
+                        Button {
+                            model.filter = .all
+                            model.expanded = false
+                            model.select(item)
+                            open()
+                        } label: {
+                            Color.black
+                                .frame(height: 93)
+                                .overlay {
+                                    if let image = NSImage(contentsOf: model.files.thumbnail(item)) {
+                                        Image(nsImage: image).resizable().scaledToFill()
+                                    }
                                 }
-                            }
-                            .overlay(LinearGradient(colors: [.clear, .black.opacity(0.7)],
-                                                    startPoint: .center, endPoint: .bottom))
-                            .overlay(alignment: .bottomLeading) {
-                                Text(item.name).font(.caption.bold()).foregroundStyle(.white).padding(9)
-                            }
-                            .clipShape(.rect(cornerRadius: 12))
+                                .overlay(LinearGradient(colors: [.clear, .black.opacity(0.7)],
+                                                        startPoint: .center, endPoint: .bottom))
+                                .overlay(alignment: .bottomLeading) {
+                                    Text(item.name).font(.caption.bold()).foregroundStyle(.white).padding(9)
+                                }
+                                .clipShape(.rect(cornerRadius: 12))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Preview \(item.name)")
+                        .help("Preview \(item.name)")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Preview \(item.name)")
-                    .help("Preview \(item.name)")
                 }
             }
         }

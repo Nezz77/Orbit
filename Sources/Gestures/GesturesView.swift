@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct GesturesView: View {
+    @Environment(\.workspaceSize) private var size
     @Bindable var controller: GestureController
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -12,7 +13,7 @@ struct GesturesView: View {
                     ? "Slide one finger along either trackpad edge. No key needed."
                     : "Hold \(controller.modifier.label) and slide one finger along either trackpad edge."
             ) {
-                HStack(spacing: 16) {
+                OrbitWrap(spacing: 16) {
                     GestureKeyMenu(key: $controller.modifier)
                     Toggle("Edge gestures", isOn: $controller.enabled)
                         .toggleStyle(OrbitSwitch())
@@ -38,45 +39,47 @@ struct GesturesView: View {
 
             OrbitCard {
                 VStack(alignment: .leading, spacing: 15) {
-                    HStack {
+                    OrbitStack(below: 920) {
                         VStack(alignment: .leading, spacing: 4) {
                             OrbitSectionTitle(title: "Edge controls")
                             Text("Start a slide anywhere in a colored area.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
-                        Spacer()
-                        if controller.enabled && controller.isRunning {
-                            Label(controller.activeSlide?.label ?? (controller.hasReceivedTouch ? "Touch detected" : "Waiting for touch"),
-                                  systemImage: controller.hasReceivedTouch ? "checkmark.circle.fill" : "hand.point.up.left")
-                                .font(.caption)
-                                .foregroundStyle(controller.hasReceivedTouch ? Color.orbitMint : .secondary)
-                            Button("Reconnect") { controller.startTrackpadIfEnabled() }
-                                .buttonStyle(.glass)
-                                .tint(nil)
-                        }
-                        Toggle("Link sides", isOn: Binding(
-                            get: { controller.areas.linked },
-                            set: { controller.areas.setLinked($0) }
-                        ))
-                        .toggleStyle(OrbitSwitch())
-                        .help("Adjust both sides together. Linking copies the left area to the right.")
-                        Button { controller.swapped.toggle() } label: {
-                            Label {
-                                Text("Swap Sides")
-                            } icon: {
-                                Image(systemName: "arrow.left.arrow.right")
-                                    .rotationEffect(.degrees(controller.swapped && !reduceMotion ? 180 : 0))
-                                    .animation(reduceMotion ? nil : .smooth(duration: 0.32), value: controller.swapped)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        OrbitWrap(spacing: 10) {
+                            if controller.enabled && controller.isRunning {
+                                Label(controller.activeSlide?.label ?? (controller.hasReceivedTouch ? "Touch detected" : "Waiting for touch"),
+                                      systemImage: controller.hasReceivedTouch ? "checkmark.circle.fill" : "hand.point.up.left")
+                                    .font(.caption)
+                                    .foregroundStyle(controller.hasReceivedTouch ? Color.orbitMint : .secondary)
+                                Button("Reconnect") { controller.startTrackpadIfEnabled() }
+                                    .buttonStyle(.glass)
+                                    .tint(nil)
                             }
+                            Toggle("Link sides", isOn: Binding(
+                                get: { controller.areas.linked },
+                                set: { controller.areas.setLinked($0) }
+                            ))
+                            .toggleStyle(OrbitSwitch())
+                            .help("Adjust both sides together. Linking copies the left area to the right.")
+                            Button { controller.swapped.toggle() } label: {
+                                Label {
+                                    Text("Swap Sides")
+                                } icon: {
+                                    Image(systemName: "arrow.left.arrow.right")
+                                        .rotationEffect(.degrees(controller.swapped && !reduceMotion ? 180 : 0))
+                                        .animation(reduceMotion ? nil : .smooth(duration: 0.32), value: controller.swapped)
+                                }
+                            }
+                            .buttonStyle(.glass)
+                            .buttonBorderShape(.capsule)
+                            .tint(nil)
                         }
-                        .buttonStyle(.glass)
-                        .buttonBorderShape(.capsule)
-                        .tint(nil)
                     }
                     TrackpadIllustration(controller: controller)
                     Divider()
-                    HStack(spacing: 24) {
+                    OrbitStack(below: 510, spacing: 24) {
                         levelControl(controller.left)
                         levelControl(controller.right)
                     }
@@ -86,22 +89,43 @@ struct GesturesView: View {
             OrbitCard {
                 VStack(alignment: .leading, spacing: 13) {
                     OrbitSectionTitle(title: "Gesture settings")
-                    HStack(spacing: 16) {
+                    OrbitStack(below: 900) {
                         Label("Hold to activate", systemImage: "keyboard")
                             .font(.system(size: 13, weight: .medium))
                             .fixedSize()
-                        Picker("Hold to activate", selection: $controller.modifier) {
-                            ForEach(ModifierRequirement.allCases) { option in
-                                Text(option.keyTitle).tag(option)
+                        if size.width < 720 {
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 8) {
+                                ForEach(ModifierRequirement.allCases) { option in
+                                    let selected = controller.modifier == option
+                                    Button {
+                                        controller.modifier = option
+                                    } label: {
+                                        HStack(spacing: 4) {
+                                            if selected { Image(systemName: "checkmark").accessibilityHidden(true) }
+                                            Text(option.keyTitle).lineLimit(1)
+                                        }
+                                        .font(.system(size: 12, weight: .medium))
+                                        .frame(maxWidth: .infinity, minHeight: 22)
+                                    }
+                                    .buttonStyle(.glass)
+                                    .tint(selected ? .indigo : nil)
+                                    .accessibilityAddTraits(selected ? .isSelected : [])
+                                }
                             }
+                        } else {
+                            Picker("Hold to activate", selection: $controller.modifier) {
+                                ForEach(ModifierRequirement.allCases) { option in
+                                    Text(option.keyTitle).tag(option)
+                                }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.segmented)
+                            .controlSize(.large)
+                            .accessibilityLabel("Hold to activate")
                         }
-                        .labelsHidden()
-                        .pickerStyle(.segmented)
-                        .controlSize(.large)
-                        .accessibilityLabel("Hold to activate")
                     }
                     Divider()
-                    HStack(alignment: .top, spacing: 25) {
+                    OrbitStack(below: 750, spacing: 25, alignment: .top) {
                         VStack(alignment: .leading, spacing: 10) {
                             Slider(value: $controller.sensitivity, in: 0.5...2.0, step: 0.1) {
                                 Text("Sensitivity \(controller.sensitivity.formatted(.number.precision(.fractionLength(1))))×")
@@ -174,6 +198,7 @@ struct GesturesView: View {
 }
 
 private struct TrackpadIllustration: View {
+    @Environment(\.workspaceSize) private var size
     let controller: GestureController
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var started = Date()
@@ -193,25 +218,25 @@ private struct TrackpadIllustration: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            HStack(spacing: 20) {
-                areaControls(.left, action: controller.left)
-                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || pausedAt != nil)) { context in
-                    let time = max(0, (pausedAt ?? context.date).timeIntervalSince(started)) / 3.6
-                    let step = reduceMotion ? .left : steps[Int(time) % steps.count]
-                    let phase = time.truncatingRemainder(dividingBy: 1)
-                    let progress = (1 - cos(2 * .pi * phase)) / 2
-                    pad(step, progress: progress, phase: phase)
+            if size.width < 850 {
+                demo
+                OrbitStack(below: 525, spacing: 20) {
+                    areaControls(.left, action: controller.left)
+                    areaControls(.right, action: controller.right)
                 }
-                .accessibilityHidden(true)
-                areaControls(.right, action: controller.right)
+            } else {
+                HStack(spacing: 20) {
+                    areaControls(.left, action: controller.left)
+                    demo
+                    areaControls(.right, action: controller.right)
+                }
             }
-            HStack(spacing: 8) {
+            OrbitWrap(spacing: 8, rowSpacing: 8) {
                 Text("Both edges")
                     .foregroundStyle(.secondary)
                 heightButton("Bottom quarter only", height: 0.25)
                 heightButton("Bottom half", height: 0.5)
                 heightButton("Full height", height: 1)
-                Spacer()
                 if !reduceMotion {
                     Button {
                         if let pause = pausedAt {
@@ -234,6 +259,17 @@ private struct TrackpadIllustration: View {
             .controlSize(.small)
         }
         .accessibilityElement(children: .contain)
+    }
+
+    private var demo: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || pausedAt != nil)) { context in
+            let time = max(0, (pausedAt ?? context.date).timeIntervalSince(started)) / 3.6
+            let step = reduceMotion ? .left : steps[Int(time) % steps.count]
+            let phase = time.truncatingRemainder(dividingBy: 1)
+            let progress = (1 - cos(2 * .pi * phase)) / 2
+            pad(step, progress: progress, phase: phase)
+        }
+        .accessibilityHidden(true)
     }
 
     private func heightButton(_ title: String, height: Double) -> some View {
@@ -281,7 +317,7 @@ private struct TrackpadIllustration: View {
                 .foregroundStyle(.secondary)
         }
         .tint(tint)
-        .frame(maxWidth: 295)
+        .frame(maxWidth: size.width < 850 ? .infinity : 350)
         .frame(maxWidth: .infinity)
     }
 

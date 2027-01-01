@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 
 struct OverviewView: View {
+    @Environment(\.workspaceSize) private var size
     @Bindable var workspace: WorkspaceModel
     @State private var downloadFilter: DownloadFilter = .all
     @State private var downloadSearch = ""
@@ -16,25 +17,36 @@ struct OverviewView: View {
 
                 GlassEffectContainer(spacing: 16) {
                     VStack(spacing: 16) {
-                        HStack(alignment: .top, spacing: 16) {
-                            teleprompterCard
-                            notchCard
-                            trackpadCard
-                        }
-                        .frame(minHeight: 255)
-
-                        HStack(alignment: .top, spacing: 16) {
-                            cleanupCard
+                        if size.width >= 1060 {
+                            HStack(alignment: .top, spacing: 16) {
+                                teleprompterCard
+                                notchCard
+                                trackpadCard
+                            }
+                            .frame(minHeight: 255)
+                            HStack(alignment: .top, spacing: 16) {
+                                cleanupCard
+                                downloadsCard
+                            }
+                            .frame(minHeight: 240)
+                        } else {
+                            OrbitStack(below: 740, rowSpacing: 16, alignment: .top) {
+                                teleprompterCard
+                                notchCard
+                            }
+                            OrbitStack(below: 740, rowSpacing: 16, alignment: .top) {
+                                trackpadCard
+                                cleanupCard
+                            }
                             downloadsCard
                         }
-                        .frame(minHeight: 240)
 
                         DriftCard(model: workspace.drift) { workspace.selected = .drift }
                     }
                 }
             }
-            .frame(maxWidth: 1180)
-            .padding(.horizontal, 24)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, size.width < 740 ? 14 : 24)
             .padding(.top, 6)
             .padding(.bottom, 24)
             .frame(maxWidth: .infinity)
@@ -74,7 +86,7 @@ struct OverviewView: View {
                         Text("Create. Record. Share.")
                             .font(.system(size: 15, weight: .semibold, design: prompter.fontFamily.design))
                             .foregroundStyle(Color.orbitCyan)
-                        Text("Orbit brings five powerful macOS tools together in one elegant workspace.")
+                        Text("Orbit brings six macOS tools together in one workspace.")
                             .font(.system(size: 14, weight: .medium, design: prompter.fontFamily.design))
                             .foregroundStyle(.white.opacity(0.88))
                             .lineLimit(3)
@@ -442,7 +454,7 @@ struct OverviewView: View {
                         .font(.system(size: 11))
                 }
 
-                HStack(spacing: 6) {
+                OrbitWrap(spacing: 6, rowSpacing: 6) {
                     ForEach(DownloadFilter.allCases) { filter in
                         let count = downloads.items.filter { filter.includes($0.phase) }.count
                         Button {
@@ -460,8 +472,6 @@ struct OverviewView: View {
                         }
                         .buttonStyle(.plain)
                     }
-
-                    Spacer(minLength: 0)
 
                     OrbitPicker("Concurrent", selection: $downloads.maxConcurrent, options: Array(1...5),
                                 showsLabel: false) { "Concurrent: \($0)" }
