@@ -25,6 +25,9 @@ import AppKit
 import SwiftUI
 
 final class NotchPanel: NSPanel {
+    var acceptsNoteInput = false
+    var onEndNoteEditing: (() -> Void)?
+
     init(frame: NSRect) {
         super.init(
             contentRect: frame,
@@ -34,6 +37,7 @@ final class NotchPanel: NSPanel {
         )
 
         isFloatingPanel = true
+        becomesKeyOnlyIfNeeded = true
         hidesOnDeactivate = false
         isOpaque = false
         titleVisibility = .hidden
@@ -50,8 +54,35 @@ final class NotchPanel: NSPanel {
         ignoresMouseEvents = true
     }
 
-    override var canBecomeKey: Bool { false }
+    override var canBecomeKey: Bool { acceptsNoteInput }
     override var canBecomeMain: Bool { false }
+
+    // A nonactivating panel can't rely on the frontmost app's Edit menu.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard acceptsNoteInput, isKeyWindow, let editor = firstResponder as? NSTextView else {
+            return super.performKeyEquivalent(with: event)
+        }
+        let modifiers = event.modifierFlags.intersection([.command, .shift, .control, .option])
+        switch (modifiers, event.charactersIgnoringModifiers?.lowercased()) {
+        case (.command, "a"): editor.selectAll(nil)
+        case (.command, "c"): editor.copy(nil)
+        case (.command, "x"): editor.cut(nil)
+        case (.command, "v"): editor.pasteAsPlainText(nil)
+        case (.command, "z"): editor.undoManager?.undo()
+        case ([.command, .shift], "z"): editor.undoManager?.redo()
+        default: return super.performKeyEquivalent(with: event)
+        }
+        return true
+    }
+
+    override func resignKey() {
+        super.resignKey()
+        onEndNoteEditing?()
+    }
+
+    override func cancelOperation(_ sender: Any?) {
+        onEndNoteEditing?()
+    }
 }
 
 final class NotchHostingView: NSHostingView<AnyView> {

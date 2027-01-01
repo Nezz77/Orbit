@@ -86,7 +86,7 @@ Drag **Width** or **Height** to see the expanded panel resize immediately. It st
 | Shelf | Drop files onto the notch to keep references handy during this session. Removing a reference leaves the original in place. |
 | Timer | Set a countdown, stop it early or enable a completion chime. |
 | Clipboard | Enable **Remember copied text**, choose a history limit, copy an entry again or clear history. Turning capture off clears the list. |
-| Notes | Keep a quick note that persists between launches. |
+| Notes | Select **Notes** or click the note to start typing. The panel stays open as you type and saves your note on this Mac. Click the checkmark or **Done**, or press **Esc** to finish. |
 | Stats | Check battery, CPU and memory readings. |
 | Color Picker | Pick a screen color and copy its hexadecimal value. |
 

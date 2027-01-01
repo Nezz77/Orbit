@@ -25,6 +25,7 @@ final class NotchPresentation {
     var geometry: NotchGeometry
     var isExpanded = false
     var isPreviewingSize = false
+    var isEditingNote = false
     var showsControls: Bool { isExpanded || isPreviewingSize }
 
     init(geometry: NotchGeometry) {
@@ -89,6 +90,7 @@ final class NotchPanelController {
     func previewSize() {
         guard let presentation else { return }
         if !presentation.isPreviewingSize {
+            endNoteEditing()
             cancelHover()
             presentation.isPreviewingSize = true
             panel?.ignoresMouseEvents = true
@@ -120,6 +122,28 @@ final class NotchPanelController {
         updatePointer()
     }
 
+    func beginNoteEditing() {
+        guard let panel, let presentation, presentation.isExpanded,
+              !presentation.isPreviewingSize, !presentation.isEditingNote else { return }
+        cancelHover()
+        presentation.isEditingNote = true
+        panel.acceptsNoteInput = true
+        panel.makeKey()
+    }
+
+    func endNoteEditing() {
+        guard let panel, let presentation, presentation.isEditingNote else { return }
+        presentation.isEditingNote = false
+        panel.makeFirstResponder(nil)
+        panel.acceptsNoteInput = false
+        if panel.isKeyWindow {
+            // Give keyboard focus back to the previous app without activating Orbit.
+            panel.orderOut(nil)
+            panel.orderFrontRegardless()
+        }
+        updatePointer()
+    }
+
     private func show() {
         screensObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
@@ -138,6 +162,8 @@ final class NotchPanelController {
 
     private func dismissPanel() {
         endSizePreview()
+        panel?.onEndNoteEditing = nil
+        presentation?.isEditingNote = false
         cancelHover()
         for monitor in pointerMonitors { NSEvent.removeMonitor(monitor) }
         pointerMonitors.removeAll()
@@ -172,6 +198,7 @@ final class NotchPanelController {
         } else if let root {
             let presentation = NotchPresentation(geometry: geometry)
             let window = NotchPanel(frame: geometry.windowFrame)
+            window.onEndNoteEditing = { [weak self] in self?.endNoteEditing() }
             let host = NotchHostingView(rootView: root(presentation))
             host.sizingOptions = []
             host.safeAreaRegions = []
@@ -236,7 +263,7 @@ final class NotchPanelController {
         let ignoresMouse = !surface.contains(point)
             || !NotchShape(expanded: expanded).path(in: CGRect(origin: .zero, size: surface.size)).contains(localPoint)
         if panel.ignoresMouseEvents != ignoresMouse { panel.ignoresMouseEvents = ignoresMouse }
-        guard trackingMenu == nil, expanded || opensOnHover else { return }
+        guard !presentation.isEditingNote, trackingMenu == nil, expanded || opensOnHover else { return }
 
         let hovering = geometry.hoverFrame(expanded: expanded).contains(point)
         guard hoverTask == nil || hovering != isHovering else { return }

@@ -8,6 +8,7 @@ struct NotchOverlayView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var dropTargeted = false
     @State private var minutes = 20
+    @FocusState private var noteFocused: Bool
     @Namespace private var tabSelection
 
     var body: some View {
@@ -83,6 +84,9 @@ struct NotchOverlayView: View {
             if isExpanded { workspace.gestures.updatePermissions() }
             if workspace.notchHaptics { Haptics.shared.tick(.light) }
         }
+        .onChange(of: activeTab) { _, tab in
+            if tab != .notes { workspace.notchPanel.endNoteEditing() }
+        }
     }
 
     private var compact: some View {
@@ -136,9 +140,26 @@ struct NotchOverlayView: View {
         let wide = geometry.expandedSize.width - 2 * inset >= 500
         return VStack(spacing: 8) {
             HStack(spacing: 5) {
-                HStack(spacing: 5) {
-                    OrbitMark(size: 19)
-                    if wide { Text("Orbit").font(.system(size: 12, weight: .semibold)) }
+                Group {
+                    if presentation.isEditingNote {
+                        Button(action: workspace.notchPanel.endNoteEditing) {
+                            HStack(spacing: 3) {
+                                Image(systemName: "checkmark")
+                                if wide { Text("Done") }
+                            }
+                            .font(.system(size: 11, weight: .semibold))
+                            .frame(width: wide ? 60 : 26, height: 26)
+                            .background(.white.opacity(0.12), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Finish editing note")
+                        .help("Done (Esc)")
+                    } else {
+                        HStack(spacing: 5) {
+                            OrbitMark(size: 19)
+                            if wide { Text("Orbit").font(.system(size: 12, weight: .semibold)) }
+                        }
+                    }
                 }
                 .frame(width: wide ? 66 : 28, alignment: .leading)
 
@@ -146,7 +167,10 @@ struct NotchOverlayView: View {
                 HStack(spacing: 2) {
                     ForEach(workspace.availableNotchTabs) { tab in
                         let selected = activeTab == tab
-                        Button { workspace.notchTab = tab } label: {
+                        Button {
+                            workspace.notchTab = tab
+                            if tab == .notes { workspace.notchPanel.beginNoteEditing() }
+                        } label: {
                             HStack(spacing: 5) {
                                 Image(systemName: tab.icon)
                                     .font(.system(size: 12, weight: .semibold))
@@ -176,7 +200,10 @@ struct NotchOverlayView: View {
                 .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0.12), value: activeTab)
                 Spacer(minLength: 0)
 
-                Button { workspace.navigate(.notch) } label: {
+                Button {
+                    workspace.notchPanel.endNoteEditing()
+                    workspace.navigate(.notch)
+                } label: {
                     Image(systemName: "arrow.up.right")
                         .font(.system(size: 11, weight: .bold))
                         .frame(width: 26, height: 26)
@@ -227,9 +254,36 @@ struct NotchOverlayView: View {
                     get: { workspace.activity.quickNote },
                     set: { workspace.activity.quickNote = $0 }
                 ))
-                .font(.system(size: 12))
+                .font(.system(size: 13))
+                .foregroundStyle(.white)
+                .tint(Color.orbitAccent)
                 .scrollContentBackground(.hidden)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .focused($noteFocused)
+                .accessibilityLabel("Quick note")
+                .onExitCommand { workspace.notchPanel.endNoteEditing() }
+                .task(id: presentation.isEditingNote) {
+                    noteFocused = presentation.isEditingNote
+                }
+                .overlay(alignment: .topLeading) {
+                    if workspace.activity.quickNote.isEmpty {
+                        Text(presentation.isEditingNote ? "Write a quick note…" : "Click to write a quick note…")
+                            .font(.system(size: 13))
+                            .foregroundStyle(.white.opacity(0.62))
+                            .padding(.leading, 5)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .overlay {
+                    if !presentation.isEditingNote {
+                        Button(action: workspace.notchPanel.beginNoteEditing) {
+                            Color.clear.contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Edit quick note")
+                    }
+                }
             }
         case .stats:
             HStack(spacing: 5) {
