@@ -40,7 +40,7 @@ Type or paste a script, or choose **Import Text…** for a plain-text file. Orbi
 | Mode | Behavior | Access |
 | --- | --- | --- |
 | Fixed Speed | Moves at the selected words per minute | No microphone needed |
-| Follow Voice | Matches spoken words to the script and highlights your position | Microphone and on-device Speech Recognition |
+| Follow Voice | Matches spoken words to the script and highlights your position | Microphone, plus Speech Recognition when using Apple Speech |
 | Voice Activated | Scrolls during speech and pauses during silence | Microphone |
 
 **Notch** attaches the overlay to the top edge of the display with the camera cutout, even when the workspace is on another monitor. The status and progress sit on opposite sides of the camera. The script starts below it. Without a cutout, the overlay uses the top center of the current display.
@@ -53,7 +53,13 @@ Choose a control in **Playback** or on the live overlay. Orbit remembers the sel
 - **Auto-scroll** advances at your chosen speed. Select **Fixed Speed** for continuous scrolling or **Voice Activated** to advance at that speed only while speaking.
 - Turn both off to read manually. Switching modes keeps your place. **Pause** stops playback and the microphone until you resume.
 
-For Follow Voice, choose the system language, US or UK English, French, German, Japanese or Spanish. Availability depends on the on-device recognizer for the selected language.
+In **Playback**, turn on **Follow Voice** and choose a **Speech engine** and **Speech language**. Pause before changing either setting during a presentation. Each engine remembers its own language.
+
+- **Apple Speech** is the default. Choose the system language, US or UK English, French, German, Japanese or Spanish. Availability depends on macOS on-device speech support.
+- **Telegram TinyASR** runs on your Mac. It supports the same language choices plus Hindi, Italian, Portuguese, Sinhala and Tamil. **System language** uses your Mac’s language. Choose the script language explicitly if it differs. Both English options use the same English model.
+- On first use, press **Start** with an internet connection. Orbit fetches the selected [TinyASR language pack and shared speech detector](https://huggingface.co/TelegramMessenger/TinyASR/tree/main/models) from Hugging Face, about 34–41 MB together. Orbit checks their SHA-256 hashes and reuses the files offline. To prepare for an offline presentation, wait for **Listening** before disconnecting.
+
+TinyASR processes microphone audio locally and uses the upcoming script words to help recognize uncommon terms. Orbit skips bracketed stage directions and refreshes the context as you advance. The model download sends neither audio nor script text.
 
 Use the small and large **A** buttons at the top right of the overlay to resize the script as you read. Hold a button to keep changing the size, or use **Playback → Font size** (12–48 pt). Orbit remembers the size and wraps the words to fit the window. Full Screen scales the text up. Choose **Near Top** as the reading position to see more of the upcoming script.
 
@@ -170,11 +176,12 @@ If you still see your usual wallpaper, click **Finish setup** in Drift’s botto
 
 ## Permissions and local data
 
-Review permissions in **System Settings → Privacy & Security**. Enable Microphone for voice modes, Speech Recognition for Follow Voice and Accessibility for media keys. Fixed Speed and direct file downloads work without these permissions.
+Review permissions in **System Settings → Privacy & Security**. Enable Microphone for voice modes, Speech Recognition for Apple Speech and Accessibility for media keys. Fixed Speed and direct file downloads work without these permissions.
 
 | Location | Contents |
 | --- | --- |
 | `~/Library/Application Support/Orbit/Draft.txt` | Current teleprompter script |
+| `~/Library/Application Support/Orbit/TinyASR/` | Verified model files grouped by revision. Removing a pack while Orbit is closed causes a download on its next use. |
 | `~/Library/Application Support/Orbit/Downloads/` | Queue.json with source URLs and paths, .prismpart files, .prism.json checkpoints, resume data, staged files and partial video transfers |
 | Chosen download folder | Completed files |
 | `~/Library/Application Support/Orbit/Drift/` | Library.json, media copies, thumbnails, favorites and assignments, separate from standalone Drift |
@@ -188,7 +195,7 @@ Treat the script, quick note and download history as private. URLs can include t
 | Symptom | Try this |
 | --- | --- |
 | Orbit is running but its window is missing | Select **Open Orbit** in the menu bar. Check **Hide Dock icon** in Settings. |
-| Follow Voice will not start | Check both voice permissions and try a supported on-device language. Fixed Speed works without speech recognition. |
+| Follow Voice will not start | Check Microphone access and the selected language. For Apple Speech, check Speech Recognition access. For TinyASR, connect to the internet for the first download and try again. |
 | Edge slides do nothing | Check **Edge gestures** and touch the pad. If **Waiting for touch** persists, choose **Reconnect** or **Try Again**. If **Touch detected** appears, check the activation key and try **Full height** or a wider starting area. |
 | Levels jump or one gesture runs twice | Keep only one copy of Orbit running. A copy launched from Xcode can receive the same touches as an installed copy. |
 | Media buttons do nothing | Use **Allow Accessibility** in Orbit and check the app’s entry in macOS Accessibility settings. |
@@ -209,6 +216,8 @@ open DerivedData/Build/Products/Release/Orbit.app
 ```
 
 In Xcode, open `Orbit.xcodeproj`, select **Orbit → My Mac** and choose **Product → Run**. The project is checked in. If you change [project.yml](project.yml) or add source files, regenerate it with `xcodegen generate` after installing XcodeGen via Homebrew.
+
+Orbit links a universal [TinyASR static library](Vendor/TinyASR) for Apple Silicon and Intel. Normal builds require no Rust installation or model downloads. To rebuild the library from its [pinned source](https://github.com/dkaraush/tinyasr/tree/388ffb2eb7d3ba39d9c6b39272f2d6a47b1dc454), install Rust with both macOS targets and run `Scripts/build-tinyasr.sh`. The included library was built with Rust 1.101.0.
 
 ### Optional Apple development signing
 
@@ -246,6 +255,8 @@ Scripts/test-downloads.sh
 
 Run `Scripts/test-voice.sh` to test matching without a microphone or display. After building the Debug scheme, run `Scripts/test-teleprompter.sh` in a graphical session to check top-edge placement, resizing, manual scrolling, simulated speech transcripts, permission errors and resume behavior. The test shows a temporary script using isolated preferences.
 
+Run `Scripts/test-tinyasr.sh` for offline model and transcript checks. Add `--speech` to download the English test pack and speech detector into `.build/tiny-test-models` and stream two synthesized voices through TinyASR and the script matcher. This test uses the macOS Samantha and Rishi voices and leaves the microphone closed.
+
 Run `Scripts/test-notch.sh` after the same Debug build to check live panel resizing, camera alignment, preview dismissal and separate size preferences for each mode.
 
 The Drift suite needs FFmpeg, a graphical session and a Debug build. It uses a temporary library and briefly displays test windows.
@@ -269,4 +280,4 @@ GitHub Actions builds the Release scheme on macOS, checks the app and embedded s
 
 ## Acknowledgments
 
-[Bundled notices](Resources/Licenses) cover Atoll, Mac Cleaner, Prism, SlideSense and Textream. You can also open them from **Settings → About Orbit**.
+[Bundled notices](Resources/Licenses) cover Atoll, Mac Cleaner, Prism, SlideSense, Textream, [TinyASR](https://github.com/dkaraush/tinyasr) and [Silero VAD](https://github.com/snakers4/silero-vad). You can also open them from **Settings → About Orbit**.
