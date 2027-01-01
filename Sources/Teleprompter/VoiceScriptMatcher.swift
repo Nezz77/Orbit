@@ -45,6 +45,14 @@ struct VoiceScriptMatcher {
     var nextWord: Int { floor < script.count ? script[floor].index : end }
     var needsHelp: Bool { (checkpoints.last?.unmatched ?? 0) >= 5 }
 
+    /// TinyASR extracts rare words from raw text. Preserve spelling and omit stage directions.
+    func upcomingWords(in original: [String]) -> [String] {
+        script.dropFirst(floor).prefix(160).compactMap { token in
+            let word = original[token.index]
+            return word.utf8.count <= 160 ? word : nil
+        }
+    }
+
     mutating func reset(at word: Int, newTranscript: Bool = true) {
         if newTranscript {
             previous.removeAll(keepingCapacity: true)

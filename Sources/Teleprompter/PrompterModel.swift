@@ -192,6 +192,23 @@ final class PrompterModel {
     var speechLanguage: String {
         didSet { defaults.set(speechLanguage, forKey: "prompter.language") }
     }
+    var speechEngine: PromptSpeechEngine {
+        didSet { defaults.set(speechEngine.rawValue, forKey: "prompter.speechEngine") }
+    }
+    var tinyLanguage: String {
+        didSet { defaults.set(tinyLanguage, forKey: "prompter.tinyLanguage") }
+    }
+    var speechLocale: Locale {
+        let language = speechEngine == .tinyASR ? tinyLanguage : speechLanguage
+        return language == "automatic" ? .current : Locale(identifier: language)
+    }
+    var preparationText: String {
+        if let downloadPercent { return "TinyASR · \(downloadPercent)%" }
+        guard followsVoice, speechEngine == .tinyASR, let pack = TinyASRPack(locale: speechLocale) else {
+            return "Preparing microphone…"
+        }
+        return pack.downloadSize() > 0 ? "Downloading TinyASR…" : "Preparing TinyASR…"
+    }
     var fontFamily: PromptFontFamily {
         didSet { defaults.set(fontFamily.rawValue, forKey: "prompter.fontFamily") }
     }
@@ -235,6 +252,7 @@ final class PrompterModel {
         case lost = "Pick a line"
     }
     private(set) var isPreparing = false
+    private var downloadPercent: Int?
     private(set) var isFinished = false
     private(set) var currentWord = 0
     private(set) var lines: [PromptLine] = []
@@ -252,6 +270,7 @@ final class PrompterModel {
     @ObservationIgnored private var voice = VoiceActivityDetector()
     @ObservationIgnored private var scriptWords: [String] = []
     @ObservationIgnored private var matcher = VoiceScriptMatcher(words: [])
+    @ObservationIgnored private var contextStart = 0
     @ObservationIgnored private var feedbackReset: Task<Void, Never>?
     @ObservationIgnored private var position: Double = 0
     @ObservationIgnored private var lastTick: TimeInterval = 0
@@ -274,6 +293,8 @@ final class PrompterModel {
         fontSize = min(Self.fontSizeRange.upperBound, max(Self.fontSizeRange.lowerBound, savedSize))
         mirrored = defaults.bool(forKey: "prompter.mirror")
         speechLanguage = defaults.string(forKey: "prompter.language") ?? "automatic"
+        speechEngine = PromptSpeechEngine(rawValue: defaults.string(forKey: "prompter.speechEngine") ?? "") ?? .apple
+        tinyLanguage = defaults.string(forKey: "prompter.tinyLanguage") ?? defaults.string(forKey: "prompter.language") ?? "automatic"
         fontFamily = PromptFontFamily(rawValue: defaults.string(forKey: "prompter.fontFamily") ?? "") ?? .sans
         fontColor = PromptFontColor(rawValue: defaults.string(forKey: "prompter.fontColor") ?? "") ?? .white
         textAlignment = PromptAlignment(rawValue: defaults.string(forKey: "prompter.alignment") ?? "") ?? .center
@@ -372,6 +393,7 @@ final class PrompterModel {
         let target = followsVoice && matcher.nextWord < totalWords ? matcher.nextWord : index
         position = Double(target)
         currentWord = target
+        refreshSpeechContext()
         isFinished = false
     }
 
@@ -409,6 +431,13 @@ final class PrompterModel {
         lines = PromptLine.wrap(scriptWords, width: width, font: font)
     }
 
+    private func refreshSpeechContext() {
+        guard isPlaying, followsVoice, speechEngine == .tinyASR,
+              currentWord < contextStart || currentWord >= contextStart + 80 else { return }
+        contextStart = currentWord
+        speech.updateContext(matcher.upcomingWords(in: scriptWords))
+    }
+
     private func beginPlayback() {
         guard mode != .manual, !isPlaying, !isPreparing else { return }
         errorMessage = nil
@@ -417,6 +446,7 @@ final class PrompterModel {
             return
         }
 
+        downloadPercent = nil
         isPreparing = true
         voice.reset()
         if followsVoice {
@@ -429,10 +459,17 @@ final class PrompterModel {
         setup = Task { [weak self] in
             guard let self, !Task.isCancelled else { return }
             do {
+                contextStart = currentWord
+                let tiny = followsVoice && speechEngine == .tinyASR
                 try await speech.start(
                     tracksWords: mode == .followSpeech,
-                    locale: speechLanguage == "automatic" ? .current : Locale(identifier: speechLanguage),
-                    vocabulary: matcher.vocabulary,
+                    engine: speechEngine,
+                    locale: speechLocale,
+                    vocabulary: tiny ? matcher.upcomingWords(in: scriptWords) : matcher.vocabulary,
+                    downloadProgress: { [weak self] percent in
+                        guard let self, self.isPreparing else { return }
+                        self.downloadPercent = percent
+                    },
                     receiveLevel: { [weak self] level in
                         self?.voice.process(level: CGFloat(level), at: ProcessInfo.processInfo.systemUptime)
                     },
@@ -452,6 +489,7 @@ final class PrompterModel {
                 setup = nil
                 isPreparing = false
                 startTicker()
+                refreshSpeechContext()
             } catch is CancellationError {
                 return
             } catch {
@@ -516,6 +554,7 @@ final class PrompterModel {
             position = Double(candidate)
             advance(to: candidate)
             guard isPlaying else { return }
+            refreshSpeechContext()
             feedbackReset?.cancel()
             voiceStatus = .following
             feedbackReset = Task { [weak self] in

@@ -80,6 +80,39 @@ struct PrompterView: View {
         ("automatic", "System language"), ("en-US", "English (US)"), ("en-GB", "English (UK)"),
         ("fr-FR", "French"), ("de-DE", "German"), ("ja-JP", "Japanese"), ("es-ES", "Spanish")
     ]
+    private static let tinyLanguages: [(id: String, name: String)] = languages + [
+        ("hi-IN", "Hindi"), ("it-IT", "Italian"), ("pt-PT", "Portuguese"),
+        ("si-LK", "Sinhala"), ("ta-LK", "Tamil")
+    ]
+
+    @ViewBuilder private var speechSettings: some View {
+        let tiny = prompter.speechEngine == .tinyASR
+        let languages = tiny ? Self.tinyLanguages : Self.languages
+        Group {
+            OrbitPicker("Speech engine", selection: $prompter.speechEngine)
+            OrbitPicker("Speech language", selection: tiny ? $prompter.tinyLanguage : $prompter.speechLanguage,
+                        options: languages.map(\.id)) { id in
+                languages.first { $0.id == id }?.name ?? id
+            }
+        }
+        .disabled(prompter.followsVoice && (prompter.isPlaying || prompter.isPreparing))
+        if tiny, !prompter.isPlaying, !prompter.isPreparing {
+            if let pack = TinyASRPack(locale: prompter.speechLocale) {
+                let size = pack.downloadSize()
+                let amount = ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)
+                Label(size == 0 ? "Ready offline. Speech stays on this Mac." :
+                        "First use downloads \(amount). Speech stays on this Mac.",
+                      systemImage: size == 0 ? "checkmark.circle" : "arrow.down.circle")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Label("Choose a language supported by TinyASR.", systemImage: "exclamationmark.circle")
+                    .font(.caption)
+                    .foregroundStyle(Color.orbitAmber)
+            }
+        }
+    }
 
     var body: some View {
         WorkspaceScroll {
@@ -88,7 +121,7 @@ struct PrompterView: View {
                     Button("Stop", systemImage: "stop.fill") { prompter.stop() }
                         .buttonStyle(.glass)
                         .controlSize(.large)
-                    if prompter.isPresenting {
+                    if prompter.isPresenting && !prompter.isPreparing {
                         Button(prompter.isPlaying ? "Pause" : prompter.mode == .manual ? "Start auto-scroll" : "Resume",
                                systemImage: prompter.isPlaying ? "pause.fill" : "play.fill") {
                             prompter.togglePlaying()
@@ -112,7 +145,7 @@ struct PrompterView: View {
                     .accessibilityAddTraits(.updatesFrequently)
             }
             if prompter.isPreparing {
-                ProgressView("Preparing microphone…")
+                ProgressView(prompter.preparationText)
                     .controlSize(.small)
             }
 
@@ -180,11 +213,7 @@ struct PrompterView: View {
                             OrbitPicker("Placement", selection: $prompter.placement)
                                 .disabled(prompter.isPresenting || prompter.isPreparing)
                             if !prompter.autoScrollEnabled {
-                                OrbitPicker("Speech language", selection: $prompter.speechLanguage,
-                                            options: Self.languages.map(\.id)) { id in
-                                    Self.languages.first { $0.id == id }?.name ?? id
-                                }
-                                .disabled(prompter.followsVoice && (prompter.isPlaying || prompter.isPreparing))
+                                speechSettings
                             }
                             if prompter.followsVoice && prompter.isPlaying {
                                 Label(prompter.voiceStatus == .lost ? "Click the line you’re reading to get back on track." : prompter.voiceStatus.rawValue,

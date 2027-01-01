@@ -132,7 +132,7 @@ struct PromptOverlayView: View {
     private var status: String {
         if model.isFinished { return "Finished" }
         if model.mode == .manual { return "Manual" }
-        if model.isPreparing { return "Preparing…" }
+        if model.isPreparing { return model.preparationText }
         if model.followsVoice && model.isPlaying { return model.voiceStatus.rawValue }
         return model.isPlaying ? model.mode.title : "Paused"
     }
@@ -221,11 +221,11 @@ struct PromptOverlayView: View {
                     Button {
                         model.togglePlaying()
                     } label: {
-                        Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
+                        Image(systemName: model.isPreparing ? "xmark" : model.isPlaying ? "pause.fill" : "play.fill")
                     }
                     .buttonStyle(.glassProminent)
                     .buttonBorderShape(.circle)
-                    .accessibilityLabel(model.isPlaying ? "Pause" : "Play")
+                    .accessibilityLabel(model.isPreparing ? "Cancel preparation" : model.isPlaying ? "Pause" : "Play")
                     .keyboardShortcut(.space, modifiers: [])
 
                     Button {

@@ -1,17 +1,25 @@
 import AVFoundation
 import Speech
 
+enum PromptSpeechEngine: String, CaseIterable {
+    case apple = "Apple Speech"
+    case tinyASR = "Telegram TinyASR"
+}
+
 @MainActor
 protocol PromptSpeechInput: AnyObject {
     func start(
         tracksWords: Bool,
+        engine: PromptSpeechEngine,
         locale: Locale,
         vocabulary: [String],
+        downloadProgress: @escaping @MainActor (Int) -> Void,
         receiveLevel: @escaping (Double) -> Void,
         receiveWords: @escaping (String) -> Void,
         recognitionReset: @escaping () -> Void,
         failed: @escaping (Error) -> Void
     ) async throws
+    func updateContext(_ words: [String])
     func stop()
 }
 
@@ -21,24 +29,30 @@ final class PromptSpeech: PromptSpeechInput {
     private var recognizer: SFSpeechRecognizer?
     private var task: SFSpeechRecognitionTask?
     private let input = RecognitionInput()
+    private var tinyInput: TinyASRInput?
     private var audioRun = UUID()
     private var recognitionRun = UUID()
 
     func start(
         tracksWords: Bool,
+        engine selection: PromptSpeechEngine,
         locale: Locale,
         vocabulary: [String],
+        downloadProgress: @escaping @MainActor (Int) -> Void,
         receiveLevel: @escaping (Double) -> Void,
         receiveWords: @escaping (String) -> Void,
         recognitionReset: @escaping () -> Void,
         failed: @escaping (Error) -> Void
     ) async throws {
+        let useTinyASR = tracksWords && selection == .tinyASR
+        let pack = useTinyASR ? TinyASRPack(locale: locale) : nil
+        if useTinyASR && pack == nil { throw TinyASRError.language }
         let microphone = await AVCaptureDevice.requestAccess(for: .audio)
         try Task.checkCancellation()
         guard microphone else { throw PromptError.microphonePermission }
 
         var speechRecognizer: SFSpeechRecognizer?
-        if tracksWords {
+        if tracksWords && !useTinyASR {
             let permission = await withCheckedContinuation { continuation in
                 SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
             }
@@ -52,21 +66,48 @@ final class PromptSpeech: PromptSpeechInput {
 
         stop()
         let run = audioRun
+        let decoder: TinyASRDecoder?
+        if let pack {
+            decoder = try await TinyASRDecoder.open(pack: pack, vocabulary: vocabulary) { [weak self] percent in
+                Task { @MainActor in
+                    guard self?.audioRun == run else { return }
+                    downloadProgress(percent)
+                }
+            }
+            try Task.checkCancellation()
+            guard audioRun == run else { throw CancellationError() }
+        } else {
+            decoder = nil
+        }
         let engine = AVAudioEngine()
         let node = engine.inputNode
         let format = node.outputFormat(forBus: 0)
         guard format.channelCount > 0, format.sampleRate > 0 else { throw PromptError.noAudioInput }
 
         recognizer = speechRecognizer
-        if let speechRecognizer {
+        if let decoder {
+            tinyInput = TinyASRInput(decoder: decoder) { [weak self] result in
+                guard self?.audioRun == run else { return }
+                switch result {
+                case .success(let update):
+                    receiveWords(update.text)
+                    if update.resetAfter, self?.audioRun == run { recognitionReset() }
+                case .failure(let error):
+                    failed(error)
+                }
+            }
+        } else if let speechRecognizer {
             beginRecognition(
                 using: speechRecognizer, vocabulary: vocabulary, receiveWords: receiveWords, recognitionReset: recognitionReset, failed: failed
             )
         }
 
         let stream = input
-        node.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
-            if tracksWords {
+        let tinyStream = tinyInput
+        node.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, _ in
+            if let tinyStream {
+                tinyStream.append(buffer)
+            } else if tracksWords {
                 stream.append(buffer)
             } else if let channel = buffer.floatChannelData?[0], buffer.frameLength > 0 {
                 let count = Int(buffer.frameLength)
@@ -90,6 +131,10 @@ final class PromptSpeech: PromptSpeechInput {
         }
     }
 
+    func updateContext(_ words: [String]) {
+        tinyInput?.updateContext(words)
+    }
+
     func stop() {
         audioRun = UUID()
         recognitionRun = UUID()
@@ -98,6 +143,8 @@ final class PromptSpeech: PromptSpeechInput {
             engine.inputNode.removeTap(onBus: 0)
         }
         audioEngine = nil
+        tinyInput?.stop()
+        tinyInput = nil
         input.replace(with: nil)
         task?.cancel()
         task = nil

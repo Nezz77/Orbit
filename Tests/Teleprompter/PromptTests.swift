@@ -6,17 +6,28 @@ private final class TestSpeech: PromptSpeechInput {
     var words: ((String) -> Void)?
     var denied = false
     var listening = false
+    var engine: PromptSpeechEngine?
+    var locale: Locale?
+    var context = [String]()
 
     func start(
-        tracksWords: Bool, locale: Locale, vocabulary: [String],
+        tracksWords: Bool, engine: PromptSpeechEngine, locale: Locale, vocabulary: [String],
+        downloadProgress: @escaping @MainActor (Int) -> Void,
         receiveLevel: @escaping (Double) -> Void,
         receiveWords: @escaping (String) -> Void,
         recognitionReset: @escaping () -> Void,
         failed: @escaping (Error) -> Void
     ) async throws {
         if denied { throw PromptError.microphonePermission }
+        self.engine = engine
+        self.locale = locale
+        context = vocabulary
         listening = true
         words = tracksWords ? receiveWords : nil
+    }
+
+    func updateContext(_ words: [String]) {
+        context = words
     }
 
     func stop() {
@@ -57,6 +68,7 @@ private final class TestSpeech: PromptSpeechInput {
         try String(repeating: script, count: 20).write(to: folder.appending(path: "Draft.txt"), atomically: true, encoding: .utf8)
         let input = TestSpeech()
         let model = PrompterModel(defaults: defaults, storage: folder, speech: input)
+        precondition(model.speechEngine == .apple)
         precondition(model.autoScrollEnabled)
         model.placement = .notch
         model.setFollowVoice(true)
@@ -153,6 +165,7 @@ private final class TestSpeech: PromptSpeechInput {
         model.start()
         try await Task.sleep(for: .milliseconds(300))
         precondition(model.followsVoice && !model.autoScrollEnabled && model.isPlaying && input.listening)
+        precondition(input.engine == .apple)
         input.words?("The FIRST light")
         precondition(model.currentWord == 3 && model.voiceStatus == .following)
         let lineCount = model.lines.count
@@ -201,5 +214,33 @@ private final class TestSpeech: PromptSpeechInput {
         precondition(model.mode == .manual && !input.listening && model.errorMessage != nil && model.isPresenting)
         model.stop()
         print("Voice tracking, silence, mode switching and permission failure checks passed")
+
+        input.denied = false
+        model.speechLanguage = "en-GB"
+        model.speechEngine = .tinyASR
+        model.tinyLanguage = "si-LK"
+        let restored = PrompterModel(defaults: defaults, storage: folder)
+        precondition(restored.speechEngine == .tinyASR && restored.speechLocale.language.languageCode?.identifier == "si")
+        restored.speechEngine = .apple
+        precondition(restored.speechLocale.identifier == "en-GB")
+        model.tinyLanguage = "en-US"
+        model.setFollowVoice(true)
+        model.start()
+        try await Task.sleep(for: .milliseconds(250))
+        precondition(input.engine == .tinyASR && input.locale?.identifier == "en-US")
+        precondition(input.context == Array(originalWords.prefix(160)))
+        input.words?("The first light")
+        precondition(model.currentWord == 3)
+        model.seek(to: 91)
+        precondition(input.context == Array(originalWords.dropFirst(91).prefix(160)))
+        model.seek(to: 0)
+        precondition(input.context.first == "The")
+        model.togglePlaying()
+        model.speechEngine = .apple
+        model.togglePlaying()
+        try await Task.sleep(for: .milliseconds(150))
+        precondition(input.engine == .apple && input.locale?.identifier == "en-GB")
+        model.stop()
+        print("TinyASR preferences, nearby script context and Apple Speech switching passed")
     }
 }
