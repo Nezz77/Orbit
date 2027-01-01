@@ -19,9 +19,9 @@ enum PromptMode: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
-        case .manual: "Scroll by hand or choose Follow Voice or Auto-scroll to advance."
+        case .manual: "Scroll by hand with your mouse or trackpad."
         case .classic: "Scroll at a steady pace."
-        case .followSpeech: "Read at your own pace. Click any line in the overlay to follow from there."
+        case .followSpeech: "Read at your own pace. Click a line to resume there."
         case .voiceActivated: "Scroll while you speak and pause when you stop."
         }
     }
@@ -230,17 +230,48 @@ final class PrompterModel {
     var cueBrightness: PromptCueBrightness {
         didSet { defaults.set(cueBrightness.rawValue, forKey: "prompter.cueBrightness") }
     }
+    private var notchSize: CGSize
+    private var floatingSize: CGSize
+    private var overlaySize: CGSize { placement == .floating ? floatingSize : notchSize }
+
     var overlayWidth: Double {
-        didSet {
-            defaults.set(overlayWidth, forKey: "prompter.overlayWidth")
-            overlay.overlayWidth = overlayWidth
-        }
+        get { overlaySize.width }
+        set { resizeOverlay(CGSize(width: newValue, height: overlayHeight)) }
     }
+
     var overlayHeight: Double {
-        didSet {
-            defaults.set(overlayHeight, forKey: "prompter.overlayHeight")
-            overlay.overlayHeight = overlayHeight
+        get { overlaySize.height }
+        set { resizeOverlay(CGSize(width: overlayWidth, height: newValue)) }
+    }
+
+    var widthRange: ClosedRange<Double> {
+        guard placement == .floating else { return 480...840 }
+        let available = NSScreen.screens.map { $0.visibleFrame.width - 20 }.max() ?? 840
+        return PromptOverlayController.floatingMinimum.width...max(840, available, overlayWidth)
+    }
+
+    var heightRange: ClosedRange<Double> {
+        guard placement == .floating else { return 200...500 }
+        let available = NSScreen.screens.map { $0.visibleFrame.height - 20 }.max() ?? 500
+        return PromptOverlayController.floatingMinimum.height...max(500, available, overlayHeight)
+    }
+
+    private func resizeOverlay(_ size: CGSize) {
+        guard size != overlaySize else { return }
+        if placement == .floating {
+            saveFloatingSize(size)
+        } else {
+            notchSize = size
+            defaults.set(size.width, forKey: "prompter.overlayWidth")
+            defaults.set(size.height, forKey: "prompter.overlayHeight")
         }
+        overlay.resize(to: size)
+    }
+
+    private func saveFloatingSize(_ size: CGSize) {
+        if floatingSize != size { floatingSize = size }
+        defaults.set(size.width, forKey: "prompter.floatingWidth")
+        defaults.set(size.height, forKey: "prompter.floatingHeight")
     }
 
     private(set) var isPresenting = false
@@ -302,8 +333,18 @@ final class PrompterModel {
         mirrorAxis = PromptMirrorAxis(rawValue: defaults.string(forKey: "prompter.mirrorAxis") ?? "") ?? .horizontal
         readingPosition = PromptReadingPosition(rawValue: defaults.string(forKey: "prompter.readingPosition") ?? "") ?? .centered
         cueBrightness = PromptCueBrightness(rawValue: defaults.string(forKey: "prompter.cueBrightness") ?? "") ?? .medium
-        overlayWidth = min(840, max(480, defaults.object(forKey: "prompter.overlayWidth") as? Double ?? 620))
-        overlayHeight = min(500, max(200, defaults.object(forKey: "prompter.overlayHeight") as? Double ?? 256))
+        // Migrate the original shared size once. The notch keeps its original keys.
+        let original = CGSize(
+            width: min(840, max(480, defaults.object(forKey: "prompter.overlayWidth") as? Double ?? 620)),
+            height: min(500, max(200, defaults.object(forKey: "prompter.overlayHeight") as? Double ?? 256))
+        )
+        notchSize = original
+        let minimum = PromptOverlayController.floatingMinimum
+        floatingSize = CGSize(
+            width: max(minimum.width, defaults.object(forKey: "prompter.floatingWidth") as? Double ?? original.width),
+            height: max(minimum.height, defaults.object(forKey: "prompter.floatingHeight") as? Double ?? original.height)
+        )
+        overlay.onFloatingResize = { [weak self] size in self?.saveFloatingSize(size) }
     }
 
     var wordCount: Int { script.split(whereSeparator: \.isWhitespace).count }
@@ -505,10 +546,11 @@ final class PrompterModel {
     private func openOverlay() {
         if !isPresenting {
             isPresenting = true
-            overlay.overlayWidth = overlayWidth
-            overlay.overlayHeight = overlayHeight
+            if placement == .floating, defaults.object(forKey: "prompter.floatingWidth") == nil {
+                saveFloatingSize(floatingSize)
+            }
             let view = PromptOverlayView(model: self, notchLayout: overlay.notchLayout)
-            overlay.show(placement: placement, view: view) { [weak self] in self?.stop() }
+            overlay.show(placement: placement, size: overlaySize, view: view) { [weak self] in self?.stop() }
             onPresentationChange?()
         }
     }

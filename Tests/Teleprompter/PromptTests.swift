@@ -53,6 +53,58 @@ private final class TestSpeech: PromptSpeechInput {
         print("Cutout, hidden menu bar, offset display and fallback checks passed")
     }
 
+    @MainActor static func checkFloatingSize(defaults: UserDefaults, folder: URL) async throws {
+        let model = PrompterModel(defaults: defaults, storage: folder, speech: TestSpeech())
+        model.selectMode(.manual)
+        model.placement = .notch
+        let notch = CGSize(width: model.overlayWidth, height: model.overlayHeight)
+        model.placement = .floating
+        precondition(CGSize(width: model.overlayWidth, height: model.overlayHeight) == notch)
+        model.start()
+        try await Task.sleep(for: .milliseconds(250))
+        func panel() -> NSWindow {
+            NSApp.windows.first { $0.title == "Orbit Teleprompter" && $0.isVisible }!
+        }
+        let window = panel()
+        precondition(window.styleMask.contains(.resizable))
+        let visible = window.screen!.visibleFrame
+        model.seek(to: 17)
+        model.overlayWidth = 612
+        model.overlayHeight = 325
+        precondition(window.frame.size == CGSize(width: 612, height: 325))
+        let topLeft = CGPoint(x: window.frame.minX, y: window.frame.maxY)
+        model.overlayHeight = 285
+        precondition(window.frame.minX == topLeft.x && window.frame.maxY == topLeft.y)
+
+        // Use an odd size outside the notch slider range. Recentring must not round it up.
+        let desired = CGSize(width: min(901, visible.width - 40), height: min(537, visible.height - 40))
+        window.setFrame(CGRect(x: visible.minX + 20, y: visible.minY + 20,
+                               width: desired.width, height: desired.height), display: true)
+        try await Task.sleep(for: .milliseconds(300))
+        precondition(model.currentWord == 17)
+        precondition(model.overlayWidth == desired.width && model.overlayHeight == desired.height)
+        precondition(model.widthRange.contains(model.overlayWidth) && model.heightRange.contains(model.overlayHeight))
+        model.stop()
+        model.placement = .notch
+        precondition(CGSize(width: model.overlayWidth, height: model.overlayHeight) == notch)
+        model.overlayWidth = 700
+        model.placement = .floating
+        let reopened = PrompterModel(defaults: defaults, storage: folder, speech: TestSpeech())
+        precondition(reopened.placement == .floating)
+        reopened.start()
+        try await Task.sleep(for: .milliseconds(250))
+        precondition(panel().frame.size == desired)
+        reopened.stop()
+        reopened.placement = .notch
+        precondition(reopened.overlayWidth == 700 && reopened.overlayHeight == notch.height)
+
+        let smallScreen = CGRect(x: -720, y: 35, width: 720, height: 480)
+        let fitted = PromptOverlayController.floatingFrame(size: CGSize(width: 1400, height: 900),
+                                                           visible: smallScreen, previous: window.frame)
+        precondition(fitted == smallScreen.insetBy(dx: 10, dy: 10))
+        print("Floating resize, script position, reopen at", desired, "independent notch size and display fitting passed")
+    }
+
     @MainActor static func main() async throws {
         var transcript = AppleSpeechTranscript()
         let first = CMTimeRange(start: .zero, duration: CMTime(value: 1, timescale: 1))
@@ -255,5 +307,6 @@ private final class TestSpeech: PromptSpeechInput {
         precondition(input.engine == .apple && input.locale?.identifier == "en-GB")
         model.stop()
         print("TinyASR preferences, nearby script context and Apple Speech switching passed")
+        try await checkFloatingSize(defaults: defaults, folder: folder)
     }
 }

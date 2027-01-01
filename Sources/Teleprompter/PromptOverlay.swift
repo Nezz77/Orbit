@@ -5,19 +5,18 @@ import SwiftUI
 final class PromptOverlayController: NSObject, NSWindowDelegate {
     let notchLayout = PromptNotchLayout()
     var targetScreen: NSScreen?
-    var overlayWidth: Double = 620 {
-        didSet { if window != nil && placement == .notch { position() } }
-    }
-    var overlayHeight: Double = 256 {
-        didSet { if window != nil && placement == .notch { position() } }
-    }
+    static let floatingMinimum = CGSize(width: 460, height: 200)
+    var onFloatingResize: ((CGSize) -> Void)?
+    private var preferredSize = CGSize.zero
+    private var applyingFrame = false
     private var window: PromptWindow?
     private var screenObservation: NSObjectProtocol?
     private var placement: PromptPlacement = .notch
 
-    func show(placement: PromptPlacement, view: some View, close: @escaping () -> Void) {
+    func show(placement: PromptPlacement, size: CGSize, view: some View, close: @escaping () -> Void) {
         hide()
         self.placement = placement
+        preferredSize = size
         let mask: NSWindow.StyleMask = placement == .floating
             ? [.titled, .closable, .resizable, .fullSizeContentView, .nonactivatingPanel]
             : [.borderless, .nonactivatingPanel]
@@ -34,7 +33,7 @@ final class PromptOverlayController: NSObject, NSWindowDelegate {
         panel.hasShadow = placement == .floating
         panel.level = placement == .floating ? .floating : .statusBar
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        if placement == .floating { panel.minSize = NSSize(width: 460, height: 220) }
+        if placement == .floating { panel.minSize = Self.floatingMinimum }
         if placement == .notch {
             panel.attachedToNotch = true
             panel.level = .mainMenu + 3
@@ -43,20 +42,21 @@ final class PromptOverlayController: NSObject, NSWindowDelegate {
             panel.animationBehavior = .none
         }
         panel.closeAction = close
-        panel.delegate = self
         let host = NSHostingView(rootView: view)
         host.sizingOptions = []
-        if placement == .notch { host.safeAreaRegions = [] }
+        // The floating header already reserves room for the window controls.
+        if placement != .fullscreen { host.safeAreaRegions = [] }
         panel.contentView = host
         window = panel
         position()
+        panel.delegate = self
         if placement == .fullscreen { panel.makeKeyAndOrderFront(nil) }
         else { panel.orderFrontRegardless() }
 
         screenObservation = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.position() }
+            MainActor.assumeIsolated { self?.position(keepOrigin: true) }
         }
     }
 
@@ -75,10 +75,45 @@ final class PromptOverlayController: NSObject, NSWindowDelegate {
         return false
     }
 
-    private func position() {
+    func resize(to size: CGSize) {
+        preferredSize = size
+        if window != nil { position(keepOrigin: true) }
+    }
+
+    func windowDidResize(_ notification: Notification) {
+        // During a drag AppKit handles reflow. Write the final size just once.
+        guard window?.inLiveResize == false else { return }
+        rememberResize(notification)
+    }
+
+    func windowDidEndLiveResize(_ notification: Notification) {
+        rememberResize(notification)
+    }
+
+    private func rememberResize(_ notification: Notification) {
+        guard !applyingFrame, placement == .floating, let window,
+              notification.object as? NSWindow === window, preferredSize != window.frame.size else { return }
+        preferredSize = window.frame.size
+        onFloatingResize?(preferredSize)
+    }
+
+    // Fit a smaller display without overwriting the user's preferred size.
+    static func floatingFrame(size: CGSize, visible: CGRect, previous: CGRect?) -> CGRect {
+        let bounds = visible.insetBy(dx: 10, dy: 10)
+        let width = min(max(size.width, floatingMinimum.width), bounds.width)
+        let height = min(max(size.height, floatingMinimum.height), bounds.height)
+        let x = previous?.minX ?? (bounds.midX - width / 2).rounded()
+        let y = previous.map { $0.maxY - height } ?? (bounds.midY - height / 2).rounded()
+        return CGRect(x: min(max(x, bounds.minX), bounds.maxX - width),
+                      y: min(max(y, bounds.minY), bounds.maxY - height),
+                      width: width, height: height)
+    }
+
+    private func position(keepOrigin: Bool = false) {
         let available = NSScreen.screens
         let cameraScreen = placement == .notch ? NSScreen.orbitNotchedScreen : nil
-        let screen = cameraScreen ?? targetScreen.flatMap { target in available.first { $0 == target } }
+        let previous = keepOrigin && placement == .floating ? window : nil
+        let screen = cameraScreen ?? previous?.screen ?? targetScreen.flatMap { target in available.first { $0 == target } }
             ?? NSScreen.main ?? available.first
         guard let screen else { return }
         let visible = screen.visibleFrame
@@ -87,17 +122,16 @@ final class PromptOverlayController: NSObject, NSWindowDelegate {
         case .notch:
             let geometry = NotchGeometry(screen: screen)
             notchLayout.geometry = geometry
-            frame = geometry.promptFrame(
-                size: CGSize(width: overlayWidth, height: overlayHeight), visibleFrame: visible
-            )
+            frame = geometry.promptFrame(size: preferredSize, visibleFrame: visible)
         case .floating:
-            let width = min(max(overlayWidth, 500), visible.width - 20)
-            let height = min(max(overlayHeight, 260), visible.height - 20)
-            frame = CGRect(x: visible.midX - width / 2, y: visible.midY - height / 2, width: width, height: height)
+            frame = Self.floatingFrame(size: preferredSize, visible: visible, previous: previous?.frame)
         case .fullscreen:
             frame = screen.frame
         }
-        window?.setFrame(placement == .notch ? frame : frame.integral, display: true)
+        guard window?.frame != frame else { return }
+        applyingFrame = true
+        defer { applyingFrame = false }
+        window?.setFrame(frame, display: true)
     }
 }
 
