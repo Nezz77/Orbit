@@ -12,5 +12,5 @@ for object in "$objects"/*.o; do
     [[ "$object" == */OrbitApp.o ]] || files+=("$object")
 done
 swiftc -parse-as-library -target "$(uname -m)-apple-macosx26.0" -I DerivedData/Build/Products/Debug \
-    Tests/Notch/NotchResizeTests.swift "${files[@]}" -o .build/notch-tests
+    -I Vendor/TinyASR Tests/Notch/NotchResizeTests.swift "${files[@]}" Vendor/TinyASR/libtinyasr.a -o .build/notch-tests
 .build/notch-tests
